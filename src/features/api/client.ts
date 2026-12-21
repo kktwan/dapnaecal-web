@@ -64,6 +64,11 @@ export async function apiEmailLogin(email: string, password: string) {
   return res.data.data;
 }
 
+export async function apiFetchMe() {
+  const res = await apiClient.get<Envelope<AuthResponseData['user']>>('/auth/me');
+  return res.data.data;
+}
+
 export async function apiUpdateProfileName(name: string) {
   const res = await apiClient.patch<Envelope<AuthResponseData['user']>>('/auth/me', { name });
   return res.data.data;

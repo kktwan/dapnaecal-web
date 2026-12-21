@@ -41,6 +41,7 @@ import {
   apiExtendSession,
   apiFetchCalendars,
   apiFetchEvents,
+  apiFetchMe,
   apiFetchTodos,
   apiJoinCalendarByInviteCode,
   apiToggleCalendarVisibility,
@@ -195,9 +196,33 @@ export function CalendarWorkspace() {
     }
   };
 
+  const syncCurrentUserProfile = useCallback(async () => {
+    try {
+      const me = await apiFetchMe();
+      setUser((prev) => {
+        if (!prev) return prev;
+        const next: AuthUser = {
+          ...prev,
+          name: me.name,
+          email: me.email,
+          provider: me.provider,
+          avatarUrl: me.avatarUrl,
+        };
+        setStoredAuthSession(next, getStoredAccessToken());
+        return next;
+      });
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const handleSseSync = useCallback(async (resource: string) => {
     try {
-      if (resource === 'calendars') {
+      if (resource === 'profile') {
+        await syncCurrentUserProfile();
+        setCalendars(await apiFetchCalendars());
+        setEvents(await apiFetchEvents());
+      } else if (resource === 'calendars') {
         setCalendars(await apiFetchCalendars());
       } else if (resource === 'events') {
         setEvents(await apiFetchEvents());
@@ -207,7 +232,7 @@ export function CalendarWorkspace() {
     } catch {
       // ignore
     }
-  }, []);
+  }, [syncCurrentUserProfile]);
 
   const {
     sseConnected,
@@ -234,12 +259,13 @@ export function CalendarWorkspace() {
     root.classList.toggle('light', !darkMode);
   }, [darkMode]);
 
-  // 로그인된 경우 실제 백엔드 DB 데이터 로드
+  // 로그인된 경우 실제 백엔드 DB 데이터 로드 (내 최신 프로필 포함)
   useEffect(() => {
     if (!hasServerAuth) return;
     let active = true;
     void (async () => {
       try {
+        void syncCurrentUserProfile();
         const [cals, evs, tds] = await Promise.all([
           apiFetchCalendars(),
           apiFetchEvents(),
