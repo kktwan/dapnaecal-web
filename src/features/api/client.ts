@@ -1,0 +1,315 @@
+import axios from 'axios';
+import type { AuthProvider } from '@/features/auth/AuthModal';
+import { getStoredAccessToken } from '@/features/auth/auth-store';
+import type { CalendarEvent, CalendarItem, TodoItem } from '@/features/calendar/types';
+
+export const apiClient = axios.create({
+  baseURL: '/api/v1',
+  timeout: 10000,
+});
+
+apiClient.interceptors.request.use((config) => {
+  const token = getStoredAccessToken();
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+interface Envelope<T> {
+  success: boolean;
+  message: string;
+  data: T;
+}
+
+export interface PlaceResult {
+  name: string;
+  displayName: string;
+  lat: number;
+  lng: number;
+}
+
+export interface AuthResponseData {
+  accessToken: string;
+  refreshToken: string;
+  user: { id: number; email: string; name: string; provider: AuthProvider; avatarUrl?: string };
+}
+
+export async function apiSocialLogin(provider: AuthProvider, email: string, name: string) {
+  const res = await apiClient.post<Envelope<AuthResponseData>>('/auth/social-login', {
+    provider,
+    email,
+    name,
+  });
+  return res.data.data;
+}
+
+export async function apiGetOAuthAuthorizeUrl(provider: 'kakao' | 'google'): Promise<string> {
+  const res = await apiClient.get<Envelope<{ url: string }>>(`/auth/oauth2/${provider}/authorize-url`);
+  return res.data.data.url;
+}
+
+export async function apiExchangeOAuthCode(provider: 'kakao' | 'google', code: string) {
+  const res = await apiClient.post<Envelope<AuthResponseData>>(`/auth/oauth2/${provider}/callback`, {
+    code,
+  });
+  return res.data.data;
+}
+
+export async function apiEmailLogin(email: string, password: string) {
+  const res = await apiClient.post<Envelope<AuthResponseData>>('/auth/login', {
+    email,
+    password,
+  });
+  return res.data.data;
+}
+
+export async function apiSearchPlaces(q: string): Promise<PlaceResult[]> {
+  if (!q.trim()) return [];
+  const res = await apiClient.get<Envelope<PlaceResult[]>>('/places/search', { params: { q } });
+  return res.data.data ?? [];
+}
+
+export async function apiFetchCalendars(): Promise<CalendarItem[]> {
+  const res = await apiClient.get<
+    Envelope<Array<{ id: number; name: string; color: string; type: 'PERSONAL' | 'SHARED'; visible: boolean; inviteCode?: string }>>
+  >('/calendars');
+  return (res.data.data ?? []).map((c) => ({
+    id: String(c.id),
+    name: c.name,
+    color: c.color,
+    type: c.type,
+    visible: c.visible,
+    inviteCode: c.inviteCode ?? undefined,
+  }));
+}
+
+export async function apiCreateCalendar(payload: { name: string; color: string; type: 'PERSONAL' | 'SHARED' }) {
+  const res = await apiClient.post<
+    Envelope<{ id: number; name: string; color: string; type: 'PERSONAL' | 'SHARED'; visible: boolean; inviteCode?: string }>
+  >('/calendars', payload);
+  const c = res.data.data;
+  return {
+    id: String(c.id),
+    name: c.name,
+    color: c.color,
+    type: c.type,
+    visible: c.visible,
+    inviteCode: c.inviteCode ?? undefined,
+  } satisfies CalendarItem;
+}
+
+export async function apiToggleCalendarVisibility(id: string) {
+  await apiClient.patch(`/calendars/${id}/visibility`);
+}
+
+export async function apiJoinCalendarByInviteCode(inviteCode: string): Promise<CalendarItem> {
+  const res = await apiClient.post<
+    Envelope<{
+      id: number;
+      name: string;
+      color: string;
+      type: 'PERSONAL' | 'SHARED';
+      visible: boolean;
+      inviteCode?: string;
+    }>
+  >(`/calendars/join/${encodeURIComponent(inviteCode.trim())}`);
+  const c = res.data.data;
+  return {
+    id: String(c.id),
+    name: c.name,
+    color: c.color,
+    type: c.type,
+    visible: c.visible,
+    inviteCode: c.inviteCode ?? undefined,
+  };
+}
+
+export async function apiFetchEvents(): Promise<CalendarEvent[]> {
+  const res = await apiClient.get<
+    Envelope<
+      Array<{
+        id: number;
+        calendarId: number;
+        title: string;
+        description?: string;
+        location?: string;
+        lat?: number;
+        lng?: number;
+        startAt: string;
+        endAt: string;
+        allDay: boolean;
+        rrule?: string;
+        source: 'MANUAL' | 'AI';
+        comments: Array<{ id: number; author: string; content: string; createdAt: string }>;
+      }>
+    >
+  >('/events');
+  return (res.data.data ?? []).map((e) => ({
+    id: String(e.id),
+    calendarId: String(e.calendarId),
+    title: e.title,
+    description: e.description ?? undefined,
+    location: e.location ?? undefined,
+    lat: e.lat ?? undefined,
+    lng: e.lng ?? undefined,
+    startAt: e.startAt.slice(0, 16),
+    endAt: e.endAt.slice(0, 16),
+    allDay: e.allDay,
+    rrule: e.rrule ?? null,
+    source: e.source === 'AI' ? 'AI' : 'MANUAL',
+    comments: (e.comments ?? []).map((c) => ({
+      id: String(c.id),
+      author: c.author,
+      content: c.content,
+      createdAt: c.createdAt.slice(0, 16),
+    })),
+  }));
+}
+
+export async function apiCreateEvent(draft: Omit<CalendarEvent, 'id' | 'comments'>) {
+  const toOffset = (s: string) => (s.length === 16 ? `${s}:00+09:00` : s);
+  const res = await apiClient.post<
+    Envelope<{
+      id: number;
+      calendarId: number;
+      title: string;
+      description?: string;
+      location?: string;
+      lat?: number;
+      lng?: number;
+      startAt: string;
+      endAt: string;
+      allDay: boolean;
+      rrule?: string;
+      source: 'MANUAL' | 'AI';
+    }>
+  >('/events', {
+    calendarId: Number(draft.calendarId),
+    title: draft.title,
+    description: draft.description,
+    location: draft.location,
+    lat: draft.lat,
+    lng: draft.lng,
+    startAt: toOffset(draft.startAt),
+    endAt: toOffset(draft.endAt),
+    allDay: draft.allDay,
+    rrule: draft.rrule,
+    source: draft.source,
+  });
+  const e = res.data.data;
+  return {
+    id: String(e.id),
+    calendarId: String(e.calendarId),
+    title: e.title,
+    description: e.description ?? undefined,
+    location: e.location ?? undefined,
+    lat: e.lat ?? undefined,
+    lng: e.lng ?? undefined,
+    startAt: e.startAt.slice(0, 16),
+    endAt: e.endAt.slice(0, 16),
+    allDay: e.allDay,
+    rrule: e.rrule ?? null,
+    source: e.source === 'AI' ? 'AI' : 'MANUAL',
+    comments: [],
+  } satisfies CalendarEvent;
+}
+
+export async function apiUpdateEvent(id: string, draft: Omit<CalendarEvent, 'id' | 'comments'>) {
+  const toOffset = (s: string) => (s.length === 16 ? `${s}:00+09:00` : s);
+  const res = await apiClient.put<
+    Envelope<{
+      id: number;
+      calendarId: number;
+      title: string;
+      description?: string;
+      location?: string;
+      lat?: number;
+      lng?: number;
+      startAt: string;
+      endAt: string;
+      allDay: boolean;
+      rrule?: string;
+      source: 'MANUAL' | 'AI';
+    }>
+  >(`/events/${id}`, {
+    calendarId: Number(draft.calendarId),
+    title: draft.title,
+    description: draft.description,
+    location: draft.location,
+    lat: draft.lat,
+    lng: draft.lng,
+    startAt: toOffset(draft.startAt),
+    endAt: toOffset(draft.endAt),
+    allDay: draft.allDay,
+    rrule: draft.rrule,
+    source: draft.source,
+  });
+  const e = res.data.data;
+  return {
+    id: String(e.id),
+    calendarId: String(e.calendarId),
+    title: e.title,
+    description: e.description ?? undefined,
+    location: e.location ?? undefined,
+    lat: e.lat ?? undefined,
+    lng: e.lng ?? undefined,
+    startAt: e.startAt.slice(0, 16),
+    endAt: e.endAt.slice(0, 16),
+    allDay: e.allDay,
+    rrule: e.rrule ?? null,
+    source: e.source === 'AI' ? 'AI' : 'MANUAL',
+  };
+}
+
+export async function apiDeleteEvent(id: string) {
+  await apiClient.delete(`/events/${id}`);
+}
+
+export async function apiAddEventComment(eventId: string, content: string) {
+  const res = await apiClient.post<
+    Envelope<{ id: number; author: string; content: string; createdAt: string }>
+  >(`/events/${eventId}/comments`, { content });
+  const c = res.data.data;
+  return {
+    id: String(c.id),
+    author: c.author,
+    content: c.content,
+    createdAt: c.createdAt.slice(0, 16),
+  };
+}
+
+export async function apiFetchTodos(): Promise<TodoItem[]> {
+  const res = await apiClient.get<
+    Envelope<Array<{ id: number; title: string; dueDate?: string; completed: boolean; priority: 'LOW' | 'MEDIUM' | 'HIGH' }>>
+  >('/todos');
+  return (res.data.data ?? []).map((t) => ({
+    id: String(t.id),
+    title: t.title,
+    dueDate: t.dueDate ?? undefined,
+    completed: t.completed,
+    priority: t.priority,
+  }));
+}
+
+export async function apiCreateTodo(draft: Omit<TodoItem, 'id' | 'completed'>) {
+  const res = await apiClient.post<
+    Envelope<{ id: number; title: string; dueDate?: string; completed: boolean; priority: 'LOW' | 'MEDIUM' | 'HIGH' }>
+  >('/todos', draft);
+  const t = res.data.data;
+  return {
+    id: String(t.id),
+    title: t.title,
+    dueDate: t.dueDate ?? undefined,
+    completed: t.completed,
+    priority: t.priority,
+  } satisfies TodoItem;
+}
+
+export async function apiToggleTodo(id: string) {
+  await apiClient.patch(`/todos/${id}/toggle`);
+}
+
+export async function apiDeleteTodo(id: string) {
+  await apiClient.delete(`/todos/${id}`);
+}
