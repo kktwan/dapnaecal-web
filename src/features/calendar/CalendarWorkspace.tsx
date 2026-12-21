@@ -27,7 +27,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Button, Input, useToast } from '@/core/ui';
 import { AiChatPanel } from '@/features/ai/AiChatPanel';
 import {
@@ -149,6 +149,7 @@ const PROVIDER_BADGE: Record<AuthUser['provider'], { label: string; bg: string; 
 
 export function CalendarWorkspace() {
   const navigateRouter = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const initialLoggedIn = Boolean(getStoredAuthUser() && getStoredAccessToken());
   const [calendars, setCalendars] = useState<CalendarItem[]>(() =>
     initialLoggedIn ? [] : INITIAL_CALENDARS,
@@ -353,6 +354,38 @@ export function CalendarWorkspace() {
       active = false;
     };
   }, [hasServerAuth]);
+
+  // 푸시 알림 클릭으로 /calendar?eventId=123 진입 시 해당 일정 자동 선택 & 상세 오픈
+  useEffect(() => {
+    const targetEventId = searchParams.get('eventId');
+    if (!targetEventId || events.length === 0) return;
+    const found = events.find((e) => e.id === targetEventId);
+    if (!found) return;
+    const [y, m, d] = found.startAt.slice(0, 10).split('-').map(Number);
+    setCursor(new Date(y, m - 1, d));
+    setSelectedDateKey(found.startAt.slice(0, 10));
+    setSelectedEventId(found.id);
+    setRightTab('details');
+    setShowRightPanel(true);
+    const next = new URLSearchParams(searchParams);
+    next.delete('eventId');
+    setSearchParams(next, { replace: true });
+  }, [events, searchParams, setSearchParams]);
+
+  const handleNotificationClick = (message: string) => {
+    const match = message.match(/'([^']+)'/);
+    if (match?.[1]) {
+      const target = events.find((e) => e.title === match[1]);
+      if (target) {
+        const [y, m, d] = target.startAt.slice(0, 10).split('-').map(Number);
+        handleSelectDate(new Date(y, m - 1, d));
+        setSelectedEventId(target.id);
+        setRightTab('details');
+        setShowRightPanel(true);
+      }
+    }
+    setShowNotifMenu(false);
+  };
 
   const todayKey = toLocalDateKey(new Date());
 
@@ -1017,9 +1050,11 @@ export function CalendarWorkspace() {
                                 ? 'bg-rose-500'
                                 : 'bg-blue-500';
                           return (
-                            <div
+                            <button
                               key={n.id}
-                              className="flex items-start gap-2.5 px-3.5 py-2.5 text-xs hover:bg-secondary/40 transition"
+                              type="button"
+                              onClick={() => handleNotificationClick(n.message)}
+                              className="flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left text-xs hover:bg-secondary/50 transition"
                             >
                               <span className={`mt-1.5 size-1.5 shrink-0 rounded-full ${dotColor}`} />
                               <div className="min-w-0 flex-1">
@@ -1028,7 +1063,7 @@ export function CalendarWorkspace() {
                                 </p>
                                 <p className="mt-0.5 text-[10px] text-muted-foreground">{timeStr}</p>
                               </div>
-                            </div>
+                            </button>
                           );
                         })
                       )}
