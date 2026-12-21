@@ -3,10 +3,10 @@ import { useState, type FormEvent } from 'react';
 import { apiSearchPlaces, type PlaceResult } from '@/features/api/client';
 import type { CalendarEvent, CalendarItem } from '@/features/calendar/types';
 
-// 30분 단위 시간 옵션 (오전 12:00 ~ 오후 11:30)
-const TIME_OPTIONS = Array.from({ length: 48 }, (_, i) => {
-  const h = Math.floor(i / 2);
-  const m = i % 2 === 0 ? 0 : 30;
+// 10분 단위 시간 옵션 (오전 12:00 ~ 오후 11:50)
+const TIME_OPTIONS = Array.from({ length: 144 }, (_, i) => {
+  const h = Math.floor(i / 6);
+  const m = (i % 6) * 10;
   const value = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
   const period = h < 12 ? '오전' : '오후';
   const h12 = h % 12 === 0 ? 12 : h % 12;
@@ -14,20 +14,19 @@ const TIME_OPTIONS = Array.from({ length: 48 }, (_, i) => {
   return { value, label };
 });
 
-function addMinutesToTime(hhmm: string, mins: number): string {
+function formatTimeLabel(hhmm: string): string {
   const [h, m] = hhmm.split(':').map(Number);
-  const total = Math.min(23 * 60 + 30, (h || 0) * 60 + (m || 0) + mins);
-  const nh = Math.floor(total / 60);
-  const nm = total % 60;
-  return `${String(nh).padStart(2, '0')}:${String(nm).padStart(2, '0')}`;
+  if (Number.isNaN(h) || Number.isNaN(m)) return hhmm;
+  const period = h < 12 ? '오전' : '오후';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${period} ${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
-function snapToNearest30(hhmm: string): string {
-  const [h, m] = hhmm.split(':').map(Number);
-  if (Number.isNaN(h) || Number.isNaN(m)) return '10:00';
-  const snappedM = m < 15 ? 0 : m < 45 ? 30 : 0;
-  const snappedH = m >= 45 ? Math.min(23, h + 1) : h;
-  return `${String(snappedH).padStart(2, '0')}:${String(snappedM).padStart(2, '0')}`;
+function getTimeOptionsWithCurrent(current: string) {
+  if (TIME_OPTIONS.some((o) => o.value === current)) return TIME_OPTIONS;
+  return [...TIME_OPTIONS, { value: current, label: formatTimeLabel(current) }].sort((a, b) =>
+    a.value.localeCompare(b.value),
+  );
 }
 
 export function EventModal({
@@ -50,11 +49,11 @@ export function EventModal({
   );
   const [startDate, setStartDate] = useState(initialEvent?.startAt.slice(0, 10) ?? dateKey);
   const [startTime, setStartTime] = useState(
-    initialEvent ? snapToNearest30(initialEvent.startAt.slice(11, 16)) : '10:00',
+    initialEvent ? initialEvent.startAt.slice(11, 16) : '10:00',
   );
   const [endDate, setEndDate] = useState(initialEvent?.endAt.slice(0, 10) ?? dateKey);
   const [endTime, setEndTime] = useState(
-    initialEvent ? snapToNearest30(initialEvent.endAt.slice(11, 16)) : '11:00',
+    initialEvent ? initialEvent.endAt.slice(11, 16) : '11:00',
   );
   const [allDay, setAllDay] = useState(initialEvent?.allDay ?? false);
   const [location, setLocation] = useState(initialEvent?.location ?? '');
@@ -85,16 +84,16 @@ export function EventModal({
     }
   };
 
-  const handleStartTimeChange = (nextStart: string) => {
-    setStartTime(nextStart);
-    if (startDate === endDate && nextStart >= endTime) {
-      setEndTime(addMinutesToTime(nextStart, 60));
-    }
-  };
+  const [timeError, setTimeError] = useState<string | null>(null);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
+    if (!allDay && (endDate < startDate || (endDate === startDate && endTime < startTime))) {
+      setTimeError('종료 일시는 시작 일시보다 같거나 늦어야 합니다.');
+      return;
+    }
+    setTimeError(null);
     onSave(
       {
         calendarId,
@@ -215,10 +214,13 @@ export function EventModal({
                 {!allDay && (
                   <select
                     value={startTime}
-                    onChange={(e) => handleStartTimeChange(e.target.value)}
+                    onChange={(e) => {
+                      setStartTime(e.target.value);
+                      setTimeError(null);
+                    }}
                     className="h-9 w-[124px] shrink-0 rounded-lg border border-border bg-background px-2 text-xs font-medium outline-none focus:border-foreground/40"
                   >
-                    {TIME_OPTIONS.map((opt) => (
+                    {getTimeOptionsWithCurrent(startTime).map((opt) => (
                       <option key={opt.value} value={opt.value}>
                         {opt.label}
                       </option>
@@ -233,16 +235,22 @@ export function EventModal({
                   type="date"
                   value={endDate}
                   min={startDate}
-                  onChange={(e) => setEndDate(e.target.value)}
+                  onChange={(e) => {
+                    setEndDate(e.target.value);
+                    setTimeError(null);
+                  }}
                   className="h-9 flex-1 min-w-0 rounded-lg border border-border bg-background px-2.5 text-xs outline-none focus:border-foreground/40"
                 />
                 {!allDay && (
                   <select
                     value={endTime}
-                    onChange={(e) => setEndTime(e.target.value)}
+                    onChange={(e) => {
+                      setEndTime(e.target.value);
+                      setTimeError(null);
+                    }}
                     className="h-9 w-[124px] shrink-0 rounded-lg border border-border bg-background px-2 text-xs font-medium outline-none focus:border-foreground/40"
                   >
-                    {TIME_OPTIONS.map((opt) => (
+                    {getTimeOptionsWithCurrent(endTime).map((opt) => (
                       <option key={opt.value} value={opt.value}>
                         {opt.label}
                       </option>
@@ -251,27 +259,8 @@ export function EventModal({
                 )}
               </div>
 
-              {!allDay && (
-                <div className="flex items-center gap-1.5 pl-10 pt-0.5">
-                  {[
-                    [30, '+30분'],
-                    [60, '+1시간'],
-                    [120, '+2시간'],
-                    [180, '+3시간'],
-                  ].map(([mins, label]) => (
-                    <button
-                      key={mins}
-                      type="button"
-                      onClick={() => {
-                        setEndDate(startDate);
-                        setEndTime(addMinutesToTime(startTime, Number(mins)));
-                      }}
-                      className="rounded-md border border-border/80 bg-background px-2 py-0.5 text-[10px] font-medium text-muted-foreground transition hover:border-foreground/30 hover:text-foreground"
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
+              {timeError && (
+                <p className="pl-10 text-[11px] font-medium text-destructive">{timeError}</p>
               )}
             </div>
           </div>
