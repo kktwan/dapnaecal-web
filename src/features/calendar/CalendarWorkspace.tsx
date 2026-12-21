@@ -26,7 +26,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Button, Input, useToast } from '@/core/ui';
 import { AiChatPanel } from '@/features/ai/AiChatPanel';
@@ -173,6 +173,40 @@ export function CalendarWorkspace() {
   const [showRightPanel, setShowRightPanel] = useState(false);
   const [draggingEventId, setDraggingEventId] = useState<string | null>(null);
   const [dragOverDateKey, setDragOverDateKey] = useState<string | null>(null);
+  const [touchGhost, setTouchGhost] = useState<{
+    title: string;
+    color: string;
+    x: number;
+    y: number;
+  } | null>(null);
+  const touchDragRef = useRef<{
+    timer: number | null;
+    startX: number;
+    startY: number;
+    event: CalendarEvent | null;
+    color: string;
+    active: boolean;
+    overDateKey: string | null;
+  }>({
+    timer: null,
+    startX: 0,
+    startY: 0,
+    event: null,
+    color: '#3B82F6',
+    active: false,
+    overDateKey: null,
+  });
+  const suppressTouchClickRef = useRef(false);
+
+  // 모바일 롱프레스 터치 드래그 중 스크롤 방지
+  useEffect(() => {
+    if (!touchGhost) return;
+    const preventScroll = (e: TouchEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener('touchmove', preventScroll, { passive: false });
+    return () => window.removeEventListener('touchmove', preventScroll);
+  }, [touchGhost]);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showNotifMenu, setShowNotifMenu] = useState(false);
   const [editingNickname, setEditingNickname] = useState(false);
@@ -1434,6 +1468,7 @@ export function CalendarWorkspace() {
                     return (
                       <div
                         key={key}
+                        data-date-key={key}
                         onClick={() => handleSelectDate(day)}
                         onDoubleClick={() => {
                           setEditingEvent(null);
@@ -1610,12 +1645,100 @@ export function CalendarWorkspace() {
                           <button
                             key={ev.id}
                             type="button"
+                            onTouchStart={(e) => {
+                              const touch = e.touches[0];
+                              if (!touch) return;
+                              const state = touchDragRef.current;
+                              if (state.timer) window.clearTimeout(state.timer);
+                              state.startX = touch.clientX;
+                              state.startY = touch.clientY;
+                              state.event = ev;
+                              state.color = color;
+                              state.active = false;
+                              state.overDateKey = null;
+                              state.timer = window.setTimeout(() => {
+                                state.active = true;
+                                suppressTouchClickRef.current = true;
+                                navigator.vibrate?.(20);
+                                setDraggingEventId(ev.id);
+                                setTouchGhost({
+                                  title: ev.title,
+                                  color,
+                                  x: state.startX,
+                                  y: state.startY,
+                                });
+                              }, 300);
+                            }}
+                            onTouchMove={(e) => {
+                              const touch = e.touches[0];
+                              if (!touch) return;
+                              const state = touchDragRef.current;
+                              if (!state.active) {
+                                const dx = Math.abs(touch.clientX - state.startX);
+                                const dy = Math.abs(touch.clientY - state.startY);
+                                if (dx > 10 || dy > 10) {
+                                  if (state.timer) {
+                                    window.clearTimeout(state.timer);
+                                    state.timer = null;
+                                  }
+                                }
+                                return;
+                              }
+                              setTouchGhost((prev) =>
+                                prev ? { ...prev, x: touch.clientX, y: touch.clientY } : null,
+                              );
+                              const el = document
+                                .elementFromPoint(touch.clientX, touch.clientY)
+                                ?.closest('[data-date-key]') as HTMLElement | null;
+                              const targetKey = el?.dataset.dateKey ?? null;
+                              state.overDateKey = targetKey;
+                              setDragOverDateKey(targetKey);
+                            }}
+                            onTouchEnd={() => {
+                              const state = touchDragRef.current;
+                              if (state.timer) {
+                                window.clearTimeout(state.timer);
+                                state.timer = null;
+                              }
+                              if (state.active && state.event && state.overDateKey) {
+                                void handleMoveEventToDate(state.event.id, state.overDateKey);
+                              }
+                              const wasActive = state.active;
+                              state.active = false;
+                              state.event = null;
+                              state.overDateKey = null;
+                              setTouchGhost(null);
+                              setDraggingEventId(null);
+                              setDragOverDateKey(null);
+                              if (wasActive) {
+                                window.setTimeout(() => {
+                                  suppressTouchClickRef.current = false;
+                                }, 150);
+                              }
+                            }}
+                            onTouchCancel={() => {
+                              const state = touchDragRef.current;
+                              if (state.timer) {
+                                window.clearTimeout(state.timer);
+                                state.timer = null;
+                              }
+                              state.active = false;
+                              state.event = null;
+                              state.overDateKey = null;
+                              setTouchGhost(null);
+                              setDraggingEventId(null);
+                              setDragOverDateKey(null);
+                              suppressTouchClickRef.current = false;
+                            }}
                             onClick={() => {
+                              if (suppressTouchClickRef.current) return;
                               setSelectedEventId(ev.id);
                               setRightTab('details');
                               setShowRightPanel(true);
                             }}
-                            className="flex w-full items-center gap-2.5 rounded-xl border border-border/70 bg-background px-3 py-2.5 text-left text-xs shadow-2xs"
+                            className={`flex w-full items-center gap-2.5 rounded-xl border border-border/70 bg-background px-3 py-2.5 text-left text-xs shadow-2xs select-none transition ${
+                              draggingEventId === ev.id ? 'opacity-45 scale-[0.98]' : ''
+                            }`}
                           >
                             <span
                               className="h-7 w-1 rounded-full shrink-0"
@@ -2134,6 +2257,20 @@ export function CalendarWorkspace() {
             </div>
           )}
         </aside>
+
+        {/* 모바일 롱프레스 터치 드래그 플로팅 고스트 카드 */}
+        {touchGhost && (
+          <div
+            className="pointer-events-none fixed z-[70] -translate-x-1/2 -translate-y-full rounded-xl border border-blue-500/70 bg-card/95 px-3 py-2 text-xs font-semibold shadow-xl backdrop-blur-md flex items-center gap-2 max-w-[220px]"
+            style={{ left: touchGhost.x, top: touchGhost.y - 24 }}
+          >
+            <span
+              className="size-2.5 rounded-full shrink-0"
+              style={{ backgroundColor: touchGhost.color }}
+            />
+            <span className="truncate">{touchGhost.title}</span>
+          </div>
+        )}
 
         {/* ── 하단 플로팅 오늘 일정 · 해야 할 일 도크 (SSE LIVE) ── */}
         <FloatingTodayDock
