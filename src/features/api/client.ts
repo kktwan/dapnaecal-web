@@ -326,3 +326,41 @@ export async function apiToggleTodo(id: string) {
 export async function apiDeleteTodo(id: string) {
   await apiClient.delete(`/todos/${id}`);
 }
+
+export interface NotificationApiDto {
+  id: number;
+  type: 'success' | 'error' | 'info';
+  message: string;
+  read: boolean;
+  timestamp: number;
+}
+
+export async function apiFetchNotifications(): Promise<NotificationApiDto[]> {
+  const res = await apiClient.get<Envelope<NotificationApiDto[]>>('/notifications');
+  return res.data.data ?? [];
+}
+
+export async function apiMarkAllNotificationsRead() {
+  await apiClient.patch('/notifications/read-all');
+}
+
+export async function apiClearNotifications() {
+  await apiClient.delete('/notifications');
+}
+
+export interface AiChatHistoryDto {
+  id: number;
+  role: 'user' | 'assistant';
+  content: string;
+  provider?: string;
+  timestamp: number;
+}
+
+export async function apiFetchAiChatHistory(): Promise<AiChatHistoryDto[]> {
+  const res = await apiClient.get<Envelope<AiChatHistoryDto[]>>('/ai/chat/history');
+  return res.data.data ?? [];
+}
+
+export async function apiClearAiChatHistory() {
+  await apiClient.delete('/ai/chat/history');
+}

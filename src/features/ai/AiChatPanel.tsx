@@ -1,4 +1,3 @@
-import axios from 'axios';
 import {
   Calendar,
   Check,
@@ -13,6 +12,12 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { parseKoreanScheduleLocal } from '@/features/ai/parseKoreanSchedule';
+import {
+  apiClearAiChatHistory,
+  apiClient,
+  apiFetchAiChatHistory,
+} from '@/features/api/client';
+import { getStoredAccessToken } from '@/features/auth/auth-store';
 import type {
   CalendarEvent,
   CalendarItem,
@@ -94,6 +99,13 @@ const QUICK_CHIPS = [
   '저녁 헬스장 PT 삭제해줘',
 ];
 
+const WELCOME_MESSAGE: ChatMessage = {
+  id: 'welcome',
+  role: 'assistant',
+  text: '안녕하세요! 답내캘 AI 비서예요 ✨\n일정 추가 · 시간 변경 · 삭제 · 할 일 완료까지 말로 편하게 시켜주세요!',
+  provider: 'GEMINI',
+};
+
 export function AiChatPanel({
   calendars,
   events,
@@ -113,17 +125,43 @@ export function AiChatPanel({
   onAddTodo: (todo: Omit<TodoItem, 'id' | 'completed'>) => void;
   onToggleTodo: (id: string) => void;
 }) {
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 'welcome',
-      role: 'assistant',
-      text: '안녕하세요! 답내캘 AI 비서예요 ✨\n일정 추가 · 시간 변경 · 삭제 · 할 일 완료까지 말로 편하게 시켜주세요!',
-      provider: 'GEMINI',
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!getStoredAccessToken()) return;
+    let active = true;
+    void apiFetchAiChatHistory()
+      .then((history) => {
+        if (!active || history.length === 0) return;
+        setMessages([
+          WELCOME_MESSAGE,
+          ...history.map((h) => ({
+            id: `db-${h.id}`,
+            role: h.role,
+            text: h.content,
+            provider: h.provider ?? undefined,
+          })),
+        ]);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleClearChat = async () => {
+    setMessages([WELCOME_MESSAGE]);
+    if (getStoredAccessToken()) {
+      try {
+        await apiClearAiChatHistory();
+      } catch {
+        // ignore
+      }
+    }
+  };
 
   useEffect(() => {
     if (listRef.current) {
@@ -152,8 +190,8 @@ export function AiChatPanel({
         text: m.text,
       }));
 
-      const res = await axios.post<AiChatApiResponse>(
-        '/api/v1/ai/chat',
+      const res = await apiClient.post<AiChatApiResponse>(
+        '/ai/chat',
         {
           message: text,
           timezone: 'Asia/Seoul',
@@ -334,6 +372,18 @@ export function AiChatPanel({
 
   return (
     <div className="flex flex-1 flex-col min-h-0">
+      {messages.length > 1 && (
+        <div className="flex items-center justify-end border-b border-border/50 px-3 py-1.5">
+          <button
+            type="button"
+            onClick={() => void handleClearChat()}
+            className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-medium text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+          >
+            <Trash2 className="size-2.5" />
+            대화 비우기
+          </button>
+        </div>
+      )}
       <div ref={listRef} className="flex-1 overflow-y-auto p-3.5 space-y-3">
         {messages.map((msg) => (
           <div

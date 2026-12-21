@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useToast } from '@/core/ui';
+import {
+  apiClearNotifications,
+  apiFetchNotifications,
+  apiMarkAllNotificationsRead,
+} from '@/features/api/client';
 import { getStoredAccessToken } from '@/features/auth/auth-store';
 
 export interface SseNotificationItem {
@@ -25,19 +30,42 @@ export function useSseNotifications(
 
   const markAllRead = useCallback(() => {
     setNotifications((prev) => prev.map((n) => (n.read ? n : { ...n, read: true })));
+    if (getStoredAccessToken()) {
+      void apiMarkAllNotificationsRead().catch(() => {});
+    }
   }, []);
 
   const clearNotifications = useCallback(() => {
     setNotifications([]);
+    if (getStoredAccessToken()) {
+      void apiClearNotifications().catch(() => {});
+    }
   }, []);
 
   useEffect(() => {
     if (!enabled) {
       setConnected(false);
+      setNotifications([]);
       return;
     }
     const token = getStoredAccessToken();
     if (!token) return;
+
+    let active = true;
+    void apiFetchNotifications()
+      .then((list) => {
+        if (!active) return;
+        setNotifications(
+          list.map((n) => ({
+            id: String(n.id),
+            type: n.type ?? 'info',
+            message: n.message,
+            timestamp: n.timestamp,
+            read: n.read,
+          })),
+        );
+      })
+      .catch(() => {});
 
     const es = new EventSource(`/api/v1/sse/stream?token=${encodeURIComponent(token)}`);
 
@@ -48,23 +76,31 @@ export function useSseNotifications(
     es.addEventListener('notification', (event) => {
       try {
         const data = JSON.parse((event as MessageEvent).data) as {
+          id?: number | string;
           type?: 'success' | 'error' | 'info';
           message?: string;
           timestamp?: number;
         };
         if (data.message) {
           const type = data.type ?? 'info';
+          const itemId =
+            data.id != null
+              ? String(data.id)
+              : `ntf-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
           toastRef.current.show(type, data.message, 3600);
-          setNotifications((prev) => [
-            {
-              id: `ntf-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-              type,
-              message: data.message!,
-              timestamp: data.timestamp ?? Date.now(),
-              read: false,
-            },
-            ...prev.slice(0, 29),
-          ]);
+          setNotifications((prev) => {
+            if (prev.some((p) => p.id === itemId)) return prev;
+            return [
+              {
+                id: itemId,
+                type,
+                message: data.message!,
+                timestamp: data.timestamp ?? Date.now(),
+                read: false,
+              },
+              ...prev.slice(0, 29),
+            ];
+          });
         }
       } catch {
         // ignore
@@ -85,6 +121,7 @@ export function useSseNotifications(
     };
 
     return () => {
+      active = false;
       es.close();
       setConnected(false);
     };
