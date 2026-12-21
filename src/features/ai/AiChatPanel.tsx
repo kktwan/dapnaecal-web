@@ -29,6 +29,7 @@ interface ChatEventAction {
   mode: 'CREATE' | 'UPDATE';
   targetId?: string;
   title: string;
+  description?: string | null;
   startAt: string;
   endAt: string;
   allDay: boolean;
@@ -77,6 +78,8 @@ interface AiChatApiResponse {
     targetId?: string | null;
     targetTitle?: string | null;
     deleteTargets?: Array<{ id: string; title: string }> | null;
+    calendarId?: string | null;
+    description?: string | null;
     parsedEvent?: {
       title: string;
       startAt: string;
@@ -199,6 +202,11 @@ export function AiChatPanel({
           message: text,
           timezone: 'Asia/Seoul',
           history: recentHistory,
+          calendars: calendars.map((c) => ({
+            id: c.id,
+            name: c.name,
+            type: c.type,
+          })),
           events: events.map((e) => ({
             id: e.id,
             title: e.title,
@@ -223,6 +231,11 @@ export function AiChatPanel({
         const localGuess = parseKoreanScheduleLocal(text, calendars);
         const existingEvent = d.targetId ? events.find((e) => e.id === d.targetId) : undefined;
 
+        const matchedCalendarId =
+          d.calendarId && calendars.some((c) => c.id === String(d.calendarId))
+            ? String(d.calendarId)
+            : existingEvent?.calendarId ?? localGuess.suggestedCalendarId;
+
         const assistantMsg: ChatMessage = {
           id: `a-${Date.now()}`,
           role: 'assistant',
@@ -234,12 +247,13 @@ export function AiChatPanel({
                   mode: d.actionType === 'UPDATE_EVENT' ? 'UPDATE' : 'CREATE',
                   targetId: d.targetId ?? undefined,
                   title: d.parsedEvent.title,
+                  description: d.description ?? existingEvent?.description ?? null,
                   startAt: d.parsedEvent.startAt.slice(0, 16),
                   endAt: d.parsedEvent.endAt.slice(0, 16),
                   allDay: d.parsedEvent.allDay,
                   location: d.parsedEvent.location,
                   rrule: d.parsedEvent.rrule,
-                  calendarId: existingEvent?.calendarId ?? localGuess.suggestedCalendarId,
+                  calendarId: matchedCalendarId,
                   reminderMinutes:
                     d.parsedEvent.reminderMinutes !== undefined
                       ? d.parsedEvent.reminderMinutes
@@ -323,6 +337,7 @@ export function AiChatPanel({
     const payload: Omit<CalendarEvent, 'id' | 'comments'> = {
       calendarId: act.calendarId,
       title: act.title,
+      description: act.description ?? undefined,
       startAt: act.startAt,
       endAt: act.endAt,
       allDay: act.allDay,
@@ -444,6 +459,37 @@ export function AiChatPanel({
                 </div>
 
                 <div className="space-y-1 text-[11px] text-muted-foreground">
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className="size-2 rounded-full shrink-0"
+                      style={{
+                        backgroundColor:
+                          calendars.find((c) => c.id === msg.eventAction?.calendarId)?.color ??
+                          '#3B82F6',
+                      }}
+                    />
+                    <select
+                      disabled={msg.eventAction.applied}
+                      value={msg.eventAction.calendarId}
+                      onChange={(e) => {
+                        const nextCalId = e.target.value;
+                        setMessages((prev) =>
+                          prev.map((m) =>
+                            m.id === msg.id && m.eventAction
+                              ? { ...m, eventAction: { ...m.eventAction, calendarId: nextCalId } }
+                              : m,
+                          ),
+                        );
+                      }}
+                      className="rounded border border-border/70 bg-secondary/40 px-1.5 py-0.5 text-[10px] font-medium text-foreground outline-none disabled:opacity-70"
+                    >
+                      {calendars.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} {c.type === 'SHARED' ? '(공유)' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                   <p className="flex items-center gap-1.5">
                     <Calendar className="size-3 shrink-0" />
                     {msg.eventAction.startAt.slice(0, 10)}
@@ -460,6 +506,16 @@ export function AiChatPanel({
                     <p className="flex items-center gap-1.5">
                       <MapPin className="size-3 shrink-0" />
                       {msg.eventAction.location}
+                    </p>
+                  )}
+                  {msg.eventAction.rrule && (
+                    <p className="flex items-center gap-1.5 text-violet-600 dark:text-violet-400">
+                      <span>🔁 반복: {msg.eventAction.rrule}</span>
+                    </p>
+                  )}
+                  {msg.eventAction.description && (
+                    <p className="truncate text-[10px] text-muted-foreground/90">
+                      📝 {msg.eventAction.description}
                     </p>
                   )}
                   {msg.eventAction.reminderMinutes != null && (

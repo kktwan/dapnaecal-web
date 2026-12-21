@@ -129,6 +129,17 @@ function formatSessionTimer(totalSeconds: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+function formatDDay(dateKey: string): string {
+  const [y, m, d] = dateKey.slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return '';
+  const target = new Date(y, m - 1, d);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffDays = Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  if (diffDays === 0) return 'D-Day';
+  return diffDays > 0 ? `D-${diffDays}` : `D+${Math.abs(diffDays)}`;
+}
+
 const PROVIDER_BADGE: Record<AuthUser['provider'], { label: string; bg: string; text: string }> = {
   KAKAO: { label: '카카오', bg: '#FEE500', text: '#191919' },
   NAVER: { label: '네이버', bg: '#03C75A', text: '#FFFFFF' },
@@ -834,7 +845,7 @@ export function CalendarWorkspace() {
             <Menu className="size-4" />
           </button>
           <img
-            src="/icons/icon-192.png"
+            src="/icons/icon-192.png?v=2"
             alt="답내캘"
             className="size-7 rounded-lg ring-1 ring-black/10 dark:ring-white/10"
           />
@@ -1748,22 +1759,43 @@ export function CalendarWorkspace() {
                 <div className="rounded-2xl border border-border/75 bg-background p-4 shadow-2xs space-y-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="space-y-1.5 min-w-0">
-                      <span
-                        className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
-                        style={{
-                          backgroundColor: `${calendarMap.get(selectedEvent.calendarId)?.color ?? '#3B82F6'}18`,
-                          color: calendarMap.get(selectedEvent.calendarId)?.color ?? '#3B82F6',
-                        }}
-                      >
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          className="size-1.5 rounded-full"
+                          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
                           style={{
-                            backgroundColor:
-                              calendarMap.get(selectedEvent.calendarId)?.color ?? '#3B82F6',
+                            backgroundColor: `${calendarMap.get(selectedEvent.calendarId)?.color ?? '#3B82F6'}18`,
+                            color: calendarMap.get(selectedEvent.calendarId)?.color ?? '#3B82F6',
                           }}
-                        />
-                        {calendarMap.get(selectedEvent.calendarId)?.name}
-                      </span>
+                        >
+                          <span
+                            className="size-1.5 rounded-full"
+                            style={{
+                              backgroundColor:
+                                calendarMap.get(selectedEvent.calendarId)?.color ?? '#3B82F6',
+                            }}
+                          />
+                          {calendarMap.get(selectedEvent.calendarId)?.name}
+                        </span>
+                        {(() => {
+                          const dday = formatDDay(selectedEvent.startAt);
+                          if (!dday) return null;
+                          const isTodayEvent = dday === 'D-Day';
+                          const isPast = dday.startsWith('D+');
+                          return (
+                            <span
+                              className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold tracking-tight ${
+                                isTodayEvent
+                                  ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                                  : isPast
+                                    ? 'bg-secondary text-muted-foreground'
+                                    : 'bg-foreground/[0.07] text-foreground/80'
+                              }`}
+                            >
+                              {dday}
+                            </span>
+                          );
+                        })()}
+                      </div>
                       <h3 className="text-[15px] font-bold leading-snug text-foreground">
                         {selectedEvent.title}
                       </h3>

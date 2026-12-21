@@ -97,7 +97,7 @@ export function LoginPage() {
         <div className="hidden lg:flex flex-col justify-between bg-[#14171F] p-10 text-white">
           <div className="flex items-center gap-2.5">
             <img
-              src="/icons/icon-192.png"
+              src="/icons/icon-192.png?v=2"
               alt="답내캘"
               className="size-9 rounded-xl ring-1 ring-white/15"
             />
