@@ -405,3 +405,43 @@ export async function apiUnsubscribePush(endpoint: string) {
 export async function apiSendTestPush() {
   await apiClient.post('/push/test');
 }
+
+export interface GoogleSyncStatusDto {
+  connected: boolean;
+  googleEmail?: string | null;
+  calendarId?: number | null;
+  lastSyncedAt?: string | null;
+}
+
+export interface GoogleSyncResultDto {
+  imported: number;
+  updated: number;
+  deleted: number;
+  googleEmail?: string | null;
+}
+
+export async function apiGetGoogleSyncStatus(): Promise<GoogleSyncStatusDto> {
+  const res = await apiClient.get<Envelope<GoogleSyncStatusDto>>('/integrations/google/status');
+  return res.data.data ?? { connected: false };
+}
+
+export async function apiGetGoogleSyncAuthorizeUrl(): Promise<string> {
+  const res = await apiClient.get<Envelope<{ url: string }>>('/integrations/google/authorize-url');
+  return res.data.data.url;
+}
+
+export async function apiConnectGoogleCalendar(code: string): Promise<GoogleSyncResultDto> {
+  const res = await apiClient.post<Envelope<GoogleSyncResultDto>>('/integrations/google/callback', {
+    code,
+  });
+  return res.data.data;
+}
+
+export async function apiSyncGoogleCalendar(): Promise<GoogleSyncResultDto> {
+  const res = await apiClient.post<Envelope<GoogleSyncResultDto>>('/integrations/google/sync');
+  return res.data.data;
+}
+
+export async function apiDisconnectGoogleCalendar() {
+  await apiClient.delete('/integrations/google/disconnect');
+}

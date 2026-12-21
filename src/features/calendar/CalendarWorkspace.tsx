@@ -38,16 +38,21 @@ import {
   apiDeleteCalendar,
   apiDeleteEvent,
   apiDeleteTodo,
+  apiDisconnectGoogleCalendar,
   apiExtendSession,
   apiFetchCalendars,
   apiFetchEvents,
   apiFetchMe,
   apiFetchTodos,
+  apiGetGoogleSyncAuthorizeUrl,
+  apiGetGoogleSyncStatus,
   apiJoinCalendarByInviteCode,
+  apiSyncGoogleCalendar,
   apiToggleCalendarVisibility,
   apiToggleTodo,
   apiUpdateEvent,
   apiUpdateProfileName,
+  type GoogleSyncStatusDto,
 } from '@/features/api/client';
 import { type AuthUser } from '@/features/auth/AuthModal';
 import {
@@ -223,6 +228,74 @@ export function CalendarWorkspace() {
   const [extendingSession, setExtendingSession] = useState(false);
   const [pushSubscribed, setPushSubscribed] = useState(false);
   const [pushLoading, setPushLoading] = useState(false);
+  const [googleSyncStatus, setGoogleSyncStatus] = useState<GoogleSyncStatusDto>({ connected: false });
+  const [googleSyncing, setGoogleSyncing] = useState(false);
+
+  useEffect(() => {
+    if (!hasServerAuth) {
+      setGoogleSyncStatus({ connected: false });
+      return;
+    }
+    void apiGetGoogleSyncStatus()
+      .then((st) => setGoogleSyncStatus(st))
+      .catch(() => {});
+  }, [hasServerAuth]);
+
+  useEffect(() => {
+    if (searchParams.get('googleSynced') !== '1') return;
+    const imp = searchParams.get('imported') ?? '0';
+    const upd = searchParams.get('updated') ?? '0';
+    toast.success(`Google 캘린더 양방향 연동 완료! (가져옴 ${imp}건, 업데이트 ${upd}건)`);
+    const next = new URLSearchParams(searchParams);
+    next.delete('googleSynced');
+    next.delete('imported');
+    next.delete('updated');
+    setSearchParams(next, { replace: true });
+    void apiGetGoogleSyncStatus().then(setGoogleSyncStatus).catch(() => {});
+  }, [searchParams, setSearchParams, toast]);
+
+  const handleConnectGoogleCalendar = async () => {
+    if (!hasServerAuth) {
+      toast.info('Google 캘린더 연동은 로그인 후 이용할 수 있습니다.');
+      return;
+    }
+    try {
+      const url = await apiGetGoogleSyncAuthorizeUrl();
+      window.location.href = url;
+    } catch {
+      toast.error('Google 캘린더 연동 URL을 가져오지 못했습니다.');
+    }
+  };
+
+  const handleSyncGoogleCalendar = async () => {
+    if (googleSyncing || !hasServerAuth) return;
+    setGoogleSyncing(true);
+    try {
+      const res = await apiSyncGoogleCalendar();
+      const [cals, evs] = await Promise.all([apiFetchCalendars(), apiFetchEvents()]);
+      if (cals.length > 0) setCalendars(cals);
+      setEvents(evs);
+      setGoogleSyncStatus(await apiGetGoogleSyncStatus());
+      toast.success(`동기화 완료 (추가 ${res.imported} · 수정 ${res.updated} · 삭제 ${res.deleted})`);
+    } catch {
+      toast.error('Google 캘린더 동기화에 실패했습니다. 다시 연결해 주세요.');
+    } finally {
+      setGoogleSyncing(false);
+    }
+  };
+
+  const handleDisconnectGoogleCalendar = async () => {
+    if (!window.confirm('Google 캘린더 양방향 연동을 해제하시겠습니까? (가져온 일정은 유지됩니다)')) {
+      return;
+    }
+    try {
+      await apiDisconnectGoogleCalendar();
+      setGoogleSyncStatus({ connected: false });
+      toast.info('Google 캘린더 연동이 해제되었습니다.');
+    } catch {
+      toast.error('연동 해제에 실패했습니다.');
+    }
+  };
 
   useEffect(() => {
     if (!hasServerAuth) {
@@ -941,6 +1014,57 @@ export function CalendarWorkspace() {
               </form>
             )}
           </div>
+
+          {/* Google 캘린더 양방향 연동 */}
+          {hasServerAuth && (
+            <div className="pt-1">
+              {!googleSyncStatus.connected ? (
+                <button
+                  type="button"
+                  onClick={() => void handleConnectGoogleCalendar()}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-background py-2 px-2.5 text-[11px] font-medium text-foreground/85 shadow-2xs transition hover:bg-secondary/60"
+                >
+                  <svg viewBox="0 0 24 24" className="size-3.5 shrink-0">
+                    <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
+                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z" />
+                    <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z" />
+                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
+                  </svg>
+                  <span>Google 캘린더 양방향 연동</span>
+                </button>
+              ) : (
+                <div className="rounded-xl border border-border/80 bg-background/90 p-2.5 space-y-2 text-[11px]">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="size-2 rounded-full bg-emerald-500 shrink-0" />
+                      <span className="font-semibold truncate">Google 캘린더 연동됨</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleDisconnectGoogleCalendar()}
+                      className="text-[10px] text-muted-foreground hover:text-destructive shrink-0"
+                    >
+                      해제
+                    </button>
+                  </div>
+                  {googleSyncStatus.googleEmail && (
+                    <p className="truncate text-[10px] text-muted-foreground">
+                      {googleSyncStatus.googleEmail}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    disabled={googleSyncing}
+                    onClick={() => void handleSyncGoogleCalendar()}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-secondary/80 py-1.5 text-[11px] font-semibold text-foreground transition hover:bg-secondary disabled:opacity-50"
+                  >
+                    <RefreshCw className={`size-3 ${googleSyncing ? 'animate-spin' : ''}`} />
+                    {googleSyncing ? '동기화 중...' : '지금 동기화'}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </>
