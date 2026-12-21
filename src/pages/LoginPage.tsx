@@ -92,8 +92,8 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F2F3F6] dark:bg-[#0B0D11] flex items-center justify-center p-4 lg:p-8">
-      <div className="grid w-full max-w-[960px] overflow-hidden rounded-3xl border border-border/80 bg-card shadow-xl lg:grid-cols-[1.1fr_1fr]">
+    <div className="h-[100dvh] overflow-hidden bg-[#F2F3F6] dark:bg-[#0B0D11] flex items-center justify-center p-3 sm:p-4 lg:p-8">
+      <div className="grid w-full max-w-[960px] overflow-hidden rounded-2xl sm:rounded-3xl border border-border/80 bg-card shadow-xl lg:grid-cols-[1.1fr_1fr]">
         <div className="hidden lg:flex flex-col justify-between bg-[#14171F] p-10 text-white">
           <div className="flex items-center gap-2.5">
             <div className="flex size-9 items-center justify-center rounded-xl bg-white text-[#14171F]">
@@ -136,20 +136,29 @@ export function LoginPage() {
           <p className="text-[11px] text-white/40">© 2026 Dapnaecal. All rights reserved.</p>
         </div>
 
-        <div className="flex flex-col justify-center p-7 sm:p-10 space-y-6">
-          <div className="space-y-1.5">
-            <h2 className="text-2xl font-bold tracking-tight">로그인</h2>
-            <p className="text-xs text-muted-foreground">
+        <div className="flex flex-col justify-center p-5 sm:p-10 space-y-4 sm:space-y-6">
+          <div className="space-y-1">
+            <div className="flex lg:hidden items-center gap-2 pb-1">
+              <div className="flex size-7 items-center justify-center rounded-lg bg-foreground text-background">
+                <CalendarDays className="size-3.5" />
+              </div>
+              <span className="text-sm font-bold tracking-tight">답내캘</span>
+              <span className="rounded-md bg-violet-500/12 px-1.5 py-0.5 text-[10px] font-semibold text-violet-600 dark:text-violet-400">
+                AI
+              </span>
+            </div>
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight">로그인</h2>
+            <p className="text-[11px] sm:text-xs text-muted-foreground">
               로그인하면 모든 일정과 할 일이 서버 DB에 안전하게 저장됩니다.
             </p>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2 sm:space-y-2.5">
             <button
               type="button"
               disabled={loading}
               onClick={() => void handleSocial('KAKAO')}
-              className="flex h-11 w-full items-center justify-center gap-2.5 rounded-xl bg-[#FEE500] px-4 text-[13px] font-semibold text-[#191919] transition hover:brightness-95 disabled:opacity-60"
+              className="flex h-10 sm:h-11 w-full items-center justify-center gap-2.5 rounded-xl bg-[#FEE500] px-4 text-[13px] font-semibold text-[#191919] transition hover:brightness-95 disabled:opacity-60"
             >
               <svg viewBox="0 0 24 24" className="size-4 fill-current">
                 <path d="M12 3C6.48 3 2 6.58 2 11c0 2.83 1.87 5.32 4.68 6.74-.2.74-.74 2.68-.85 3.1-.13.52.19.51.4.37.16-.11 2.6-1.76 3.65-2.48.69.1 1.4.15 2.12.15 5.52 0 10-3.58 10-8s-4.48-8-10-8z" />
@@ -160,7 +169,7 @@ export function LoginPage() {
             <button
               type="button"
               disabled
-              className="flex h-11 w-full cursor-not-allowed items-center justify-center gap-2.5 rounded-xl bg-[#03C75A]/45 px-4 text-[13px] font-semibold text-white/90"
+              className="flex h-10 sm:h-11 w-full cursor-not-allowed items-center justify-center gap-2.5 rounded-xl bg-[#03C75A]/45 px-4 text-[13px] font-semibold text-white/90"
             >
               <svg viewBox="0 0 24 24" className="size-3.5 fill-current opacity-80">
                 <path d="M16.273 12.845 7.376 0H0v24h7.727V11.155L16.624 24H24V0h-7.727v12.845z" />
@@ -175,7 +184,7 @@ export function LoginPage() {
               type="button"
               disabled={loading}
               onClick={() => void handleSocial('GOOGLE')}
-              className="flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-border bg-white px-4 text-[13px] font-semibold text-neutral-800 transition hover:bg-neutral-50 disabled:opacity-60"
+              className="flex h-10 sm:h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-border bg-white px-4 text-[13px] font-semibold text-neutral-800 transition hover:bg-neutral-50 disabled:opacity-60"
             >
               <svg viewBox="0 0 24 24" className="size-4">
                 <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
@@ -193,13 +202,14 @@ export function LoginPage() {
             <div className="flex-1 border-t border-border" />
           </div>
 
-          <form onSubmit={(e) => void handleEmailSubmit(e)} className="space-y-3">
+          <form onSubmit={(e) => void handleEmailSubmit(e)} className="space-y-2.5 sm:space-y-3">
             <Input
               type="email"
               required
               placeholder="이메일 주소"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              className="h-9 sm:h-10 text-xs sm:text-sm"
             />
             <Input
               type="password"
@@ -207,9 +217,10 @@ export function LoginPage() {
               placeholder="비밀번호"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              className="h-9 sm:h-10 text-xs sm:text-sm"
             />
             {error && <p className="text-xs text-destructive">{error}</p>}
-            <Button type="submit" disabled={loading} className="w-full h-10">
+            <Button type="submit" disabled={loading} className="w-full h-9 sm:h-10 text-xs sm:text-sm">
               {loading ? <Loader2 className="size-4 animate-spin" /> : '이메일로 로그인 / 시작하기'}
             </Button>
           </form>
