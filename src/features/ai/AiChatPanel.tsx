@@ -257,7 +257,7 @@ export function AiChatPanel({
                   reminderMinutes:
                     d.parsedEvent.reminderMinutes !== undefined
                       ? d.parsedEvent.reminderMinutes
-                      : 10,
+                      : 0,
                 }
               : undefined,
           deleteAction:
@@ -320,7 +320,7 @@ export function AiChatPanel({
           location: fallback.location,
           rrule: fallback.rrule,
           calendarId: fallback.suggestedCalendarId,
-          reminderMinutes: fallback.reminderMinutes ?? 10,
+          reminderMinutes: fallback.reminderMinutes ?? 0,
         },
       },
     ]);

@@ -71,7 +71,7 @@ export function EventModal({
       ? initialEvent.reminderMinutes != null
         ? String(initialEvent.reminderMinutes)
         : ''
-      : '10',
+      : '0',
   );
 
   const handlePlaceSearch = async () => {

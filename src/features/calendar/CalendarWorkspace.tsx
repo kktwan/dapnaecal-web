@@ -1653,7 +1653,14 @@ export function CalendarWorkspace() {
                     const isToday = key === todayKey;
                     const isSelectedDay = key === selectedDateKey;
                     const isWeekend = day.getDay() === 0 || day.getDay() === 6;
-                    const dayEvents = visibleEvents.filter((e) => eventOccursOnDate(e, key));
+                    const dayEvents = visibleEvents
+                      .filter((e) => eventOccursOnDate(e, key))
+                      .sort((a, b) => {
+                        const aMulti = a.startAt.slice(0, 10) !== a.endAt.slice(0, 10) ? 0 : 1;
+                        const bMulti = b.startAt.slice(0, 10) !== b.endAt.slice(0, 10) ? 0 : 1;
+                        if (aMulti !== bMulti) return aMulti - bMulti;
+                        return a.startAt.localeCompare(b.startAt) || a.id.localeCompare(b.id);
+                      });
 
                     return (
                       <div
@@ -1735,11 +1742,27 @@ export function CalendarWorkspace() {
                           })}
                         </div>
 
-                        {/* 데스크톱/태블릿: 파스텔 일정 바 */}
-                        <div className="hidden sm:block space-y-1 overflow-hidden">
+                        {/* 데스크톱/태블릿: 파스텔 일정 바 (연속 다중 일정은 하나의 이어진 띠로 표시) */}
+                        <div className="hidden sm:block space-y-1">
                           {dayEvents.slice(0, 3).map((ev) => {
                             const color = calendarMap.get(ev.calendarId)?.color ?? '#3B82F6';
                             const isSelected = ev.id === selectedEventId;
+                            const startKey = ev.startAt.slice(0, 10);
+                            const endKey = ev.endAt.slice(0, 10);
+                            const isMultiDay = startKey !== endKey;
+                            const isStart = key === startKey;
+                            const isEnd = key === endKey;
+                            const isWeekStart = day.getDay() === 0;
+                            const showLabel = !isMultiDay || isStart || isWeekStart;
+
+                            const spanShapeClass = !isMultiDay
+                              ? 'w-full rounded-r-md rounded-l-[2px] px-1.5'
+                              : isStart
+                                ? 'w-[calc(100%+12px)] -mr-3 rounded-l-[3px] rounded-r-none pl-1.5 pr-2 relative z-10'
+                                : isEnd
+                                  ? 'w-[calc(100%+12px)] -ml-3 rounded-l-none rounded-r-md pl-2.5 pr-1.5'
+                                  : 'w-[calc(100%+24px)] -mx-3 rounded-none px-2.5';
+
                             return (
                               <button
                                 key={ev.id}
@@ -1767,24 +1790,30 @@ export function CalendarWorkspace() {
                                   setEditingEvent(ev);
                                   setModalDateKey(ev.startAt.slice(0, 10));
                                 }}
-                                className={`flex w-full items-center gap-1 truncate rounded-r-md rounded-l-[2px] px-1.5 py-[3px] text-left text-[11px] font-medium transition cursor-grab active:cursor-grabbing ${
+                                className={`flex items-center gap-1 truncate py-[3px] text-left text-[11px] font-medium transition cursor-grab active:cursor-grabbing ${spanShapeClass} ${
                                   isSelected ? 'ring-1 ring-foreground/30' : ''
                                 } ${draggingEventId === ev.id ? 'opacity-45' : ''}`}
                                 style={{
-                                  backgroundColor: `${color}1C`,
-                                  borderLeft: `3px solid ${color}`,
+                                  backgroundColor: isMultiDay ? `${color}28` : `${color}1C`,
+                                  borderLeft: !isMultiDay || isStart ? `3px solid ${color}` : 'none',
                                   color: darkMode ? '#F4F4F5' : '#1F2937',
                                 }}
                               >
-                                {ev.source === 'AI' && (
-                                  <Sparkles className="size-2.5 shrink-0" style={{ color }} />
+                                {showLabel ? (
+                                  <>
+                                    {ev.source === 'AI' && (
+                                      <Sparkles className="size-2.5 shrink-0" style={{ color }} />
+                                    )}
+                                    {!ev.allDay && isStart && (
+                                      <span className="text-[10px] opacity-65 shrink-0">
+                                        {ev.startAt.slice(11, 16)}
+                                      </span>
+                                    )}
+                                    <span className="truncate">{ev.title}</span>
+                                  </>
+                                ) : (
+                                  <span className="invisible select-none">{ev.title}</span>
                                 )}
-                                {!ev.allDay && (
-                                  <span className="text-[10px] opacity-65 shrink-0">
-                                    {ev.startAt.slice(11, 16)}
-                                  </span>
-                                )}
-                                <span className="truncate">{ev.title}</span>
                               </button>
                             );
                           })}
