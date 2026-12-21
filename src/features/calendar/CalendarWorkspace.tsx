@@ -1421,7 +1421,7 @@ export function CalendarWorkspace() {
                         }}
                         className={`group flex min-h-0 flex-col overflow-hidden p-1 sm:p-1.5 cursor-pointer transition hover:bg-secondary/35 ${
                           dragOverDateKey === key
-                            ? 'bg-blue-500/12 ring-2 ring-inset ring-blue-500/60'
+                            ? 'bg-blue-500/[0.06] outline-2 -outline-offset-2 outline-dashed outline-blue-500/80 rounded-sm'
                             : isSelectedDay
                               ? 'bg-violet-500/[0.06] ring-2 ring-inset ring-violet-500/45'
                               : !isCurrentMonth
@@ -1533,6 +1533,13 @@ export function CalendarWorkspace() {
                               +{dayEvents.length - 3}
                             </p>
                           )}
+                          {dragOverDateKey === key &&
+                            draggingEventId &&
+                            !dayEvents.some((ev) => ev.id === draggingEventId) && (
+                              <div className="truncate rounded-md border border-dashed border-blue-500/75 bg-blue-500/10 px-1.5 py-[2px] text-[10px] font-medium text-blue-600 dark:text-blue-400">
+                                {events.find((e) => e.id === draggingEventId)?.title ?? '여기로 이동'}
+                              </div>
+                            )}
                         </div>
                       </div>
                     );
@@ -1624,7 +1631,9 @@ export function CalendarWorkspace() {
                         if (evId) void handleMoveEventToDate(evId, key);
                       }}
                       className={`flex flex-col min-w-0 transition ${
-                        dragOverDateKey === key ? 'bg-blue-500/10' : ''
+                        dragOverDateKey === key
+                          ? 'bg-blue-500/[0.06] outline-2 -outline-offset-2 outline-dashed outline-blue-500/80'
+                          : ''
                       }`}
                     >
                       <div
