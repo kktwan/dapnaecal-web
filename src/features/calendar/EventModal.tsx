@@ -3,6 +3,33 @@ import { useState, type FormEvent } from 'react';
 import { apiSearchPlaces, type PlaceResult } from '@/features/api/client';
 import type { CalendarEvent, CalendarItem } from '@/features/calendar/types';
 
+// 30분 단위 시간 옵션 (오전 12:00 ~ 오후 11:30)
+const TIME_OPTIONS = Array.from({ length: 48 }, (_, i) => {
+  const h = Math.floor(i / 2);
+  const m = i % 2 === 0 ? 0 : 30;
+  const value = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  const period = h < 12 ? '오전' : '오후';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  const label = `${period} ${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  return { value, label };
+});
+
+function addMinutesToTime(hhmm: string, mins: number): string {
+  const [h, m] = hhmm.split(':').map(Number);
+  const total = Math.min(23 * 60 + 30, (h || 0) * 60 + (m || 0) + mins);
+  const nh = Math.floor(total / 60);
+  const nm = total % 60;
+  return `${String(nh).padStart(2, '0')}:${String(nm).padStart(2, '0')}`;
+}
+
+function snapToNearest30(hhmm: string): string {
+  const [h, m] = hhmm.split(':').map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return '10:00';
+  const snappedM = m < 15 ? 0 : m < 45 ? 30 : 0;
+  const snappedH = m >= 45 ? Math.min(23, h + 1) : h;
+  return `${String(snappedH).padStart(2, '0')}:${String(snappedM).padStart(2, '0')}`;
+}
+
 export function EventModal({
   dateKey,
   initialEvent,
@@ -22,9 +49,13 @@ export function EventModal({
     initialEvent?.calendarId ?? calendars[0]?.id ?? 'cal-personal',
   );
   const [startDate, setStartDate] = useState(initialEvent?.startAt.slice(0, 10) ?? dateKey);
-  const [startTime, setStartTime] = useState(initialEvent?.startAt.slice(11, 16) ?? '10:00');
+  const [startTime, setStartTime] = useState(
+    initialEvent ? snapToNearest30(initialEvent.startAt.slice(11, 16)) : '10:00',
+  );
   const [endDate, setEndDate] = useState(initialEvent?.endAt.slice(0, 10) ?? dateKey);
-  const [endTime, setEndTime] = useState(initialEvent?.endAt.slice(11, 16) ?? '11:00');
+  const [endTime, setEndTime] = useState(
+    initialEvent ? snapToNearest30(initialEvent.endAt.slice(11, 16)) : '11:00',
+  );
   const [allDay, setAllDay] = useState(initialEvent?.allDay ?? false);
   const [location, setLocation] = useState(initialEvent?.location ?? '');
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
@@ -44,6 +75,13 @@ export function EventModal({
       setPlaceResults(list);
     } finally {
       setSearchingPlace(false);
+    }
+  };
+
+  const handleStartTimeChange = (nextStart: string) => {
+    setStartTime(nextStart);
+    if (startDate === endDate && nextStart >= endTime) {
+      setEndTime(addMinutesToTime(nextStart, 60));
     }
   };
 
@@ -127,6 +165,7 @@ export function EventModal({
             </div>
           </div>
 
+          {/* 날짜 · 30분 단위 간편 시간 선택 */}
           <div className="rounded-xl border border-border/70 bg-secondary/35 p-3.5 space-y-3 text-xs">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 font-semibold text-foreground/85">
@@ -163,15 +202,20 @@ export function EventModal({
                     setStartDate(e.target.value);
                     if (e.target.value > endDate) setEndDate(e.target.value);
                   }}
-                  className="h-8 flex-1 min-w-0 rounded-lg border border-border bg-background px-2 text-xs outline-none focus:border-foreground/40"
+                  className="h-9 flex-1 min-w-0 rounded-lg border border-border bg-background px-2.5 text-xs outline-none focus:border-foreground/40"
                 />
                 {!allDay && (
-                  <input
-                    type="time"
+                  <select
                     value={startTime}
-                    onChange={(e) => setStartTime(e.target.value)}
-                    className="h-8 w-[116px] shrink-0 rounded-lg border border-border bg-background px-2 text-xs outline-none focus:border-foreground/40"
-                  />
+                    onChange={(e) => handleStartTimeChange(e.target.value)}
+                    className="h-9 w-[124px] shrink-0 rounded-lg border border-border bg-background px-2 text-xs font-medium outline-none focus:border-foreground/40"
+                  >
+                    {TIME_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
                 )}
               </div>
 
@@ -182,21 +226,49 @@ export function EventModal({
                   value={endDate}
                   min={startDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="h-8 flex-1 min-w-0 rounded-lg border border-border bg-background px-2 text-xs outline-none focus:border-foreground/40"
+                  className="h-9 flex-1 min-w-0 rounded-lg border border-border bg-background px-2.5 text-xs outline-none focus:border-foreground/40"
                 />
                 {!allDay && (
-                  <input
-                    type="time"
+                  <select
                     value={endTime}
                     onChange={(e) => setEndTime(e.target.value)}
-                    className="h-8 w-[116px] shrink-0 rounded-lg border border-border bg-background px-2 text-xs outline-none focus:border-foreground/40"
-                  />
+                    className="h-9 w-[124px] shrink-0 rounded-lg border border-border bg-background px-2 text-xs font-medium outline-none focus:border-foreground/40"
+                  >
+                    {TIME_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
                 )}
               </div>
+
+              {!allDay && (
+                <div className="flex items-center gap-1.5 pl-10 pt-0.5">
+                  {[
+                    [30, '+30분'],
+                    [60, '+1시간'],
+                    [120, '+2시간'],
+                    [180, '+3시간'],
+                  ].map(([mins, label]) => (
+                    <button
+                      key={mins}
+                      type="button"
+                      onClick={() => {
+                        setEndDate(startDate);
+                        setEndTime(addMinutesToTime(startTime, Number(mins)));
+                      }}
+                      className="rounded-md border border-border/80 bg-background px-2 py-0.5 text-[10px] font-medium text-muted-foreground transition hover:border-foreground/30 hover:text-foreground"
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
-          {/* 장소 검색 (지도 API 연동) */}
+          {/* 장소 검색 */}
           <div className="space-y-2">
             <div className="flex items-center gap-2 rounded-xl border border-border/70 bg-background px-3 py-1.5 focus-within:border-foreground/40">
               <MapPin className="size-4 shrink-0 text-muted-foreground" />

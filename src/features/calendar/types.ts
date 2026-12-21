@@ -7,6 +7,8 @@ export interface CalendarItem {
   type: 'PERSONAL' | 'SHARED';
   visible: boolean;
   inviteCode?: string;
+  isDefault?: boolean;
+  role?: string;
   members?: string[];
 }
 

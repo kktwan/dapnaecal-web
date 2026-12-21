@@ -64,31 +64,30 @@ export async function apiEmailLogin(email: string, password: string) {
   return res.data.data;
 }
 
+export async function apiUpdateProfileName(name: string) {
+  const res = await apiClient.patch<Envelope<AuthResponseData['user']>>('/auth/me', { name });
+  return res.data.data;
+}
+
 export async function apiSearchPlaces(q: string): Promise<PlaceResult[]> {
   if (!q.trim()) return [];
   const res = await apiClient.get<Envelope<PlaceResult[]>>('/places/search', { params: { q } });
   return res.data.data ?? [];
 }
 
-export async function apiFetchCalendars(): Promise<CalendarItem[]> {
-  const res = await apiClient.get<
-    Envelope<Array<{ id: number; name: string; color: string; type: 'PERSONAL' | 'SHARED'; visible: boolean; inviteCode?: string }>>
-  >('/calendars');
-  return (res.data.data ?? []).map((c) => ({
-    id: String(c.id),
-    name: c.name,
-    color: c.color,
-    type: c.type,
-    visible: c.visible,
-    inviteCode: c.inviteCode ?? undefined,
-  }));
+interface CalendarApiDto {
+  id: number;
+  name: string;
+  color: string;
+  type: 'PERSONAL' | 'SHARED';
+  visible: boolean;
+  inviteCode?: string;
+  defaultCalendar?: boolean;
+  role?: string;
+  members?: string[];
 }
 
-export async function apiCreateCalendar(payload: { name: string; color: string; type: 'PERSONAL' | 'SHARED' }) {
-  const res = await apiClient.post<
-    Envelope<{ id: number; name: string; color: string; type: 'PERSONAL' | 'SHARED'; visible: boolean; inviteCode?: string }>
-  >('/calendars', payload);
-  const c = res.data.data;
+function mapCalendarDto(c: CalendarApiDto): CalendarItem {
   return {
     id: String(c.id),
     name: c.name,
@@ -96,33 +95,47 @@ export async function apiCreateCalendar(payload: { name: string; color: string; 
     type: c.type,
     visible: c.visible,
     inviteCode: c.inviteCode ?? undefined,
-  } satisfies CalendarItem;
+    isDefault: c.defaultCalendar ?? false,
+    role: c.role ?? undefined,
+    members: c.members ?? undefined,
+  };
+}
+
+export async function apiFetchCalendars(): Promise<CalendarItem[]> {
+  const res = await apiClient.get<Envelope<CalendarApiDto[]>>('/calendars');
+  return (res.data.data ?? []).map(mapCalendarDto);
+}
+
+export async function apiCreateCalendar(payload: { name: string; color: string; type: 'PERSONAL' | 'SHARED' }) {
+  const res = await apiClient.post<Envelope<CalendarApiDto>>('/calendars', payload);
+  return mapCalendarDto(res.data.data);
 }
 
 export async function apiToggleCalendarVisibility(id: string) {
   await apiClient.patch(`/calendars/${id}/visibility`);
 }
 
+export async function apiDeleteCalendar(id: string) {
+  await apiClient.delete(`/calendars/${id}`);
+}
+
 export async function apiJoinCalendarByInviteCode(inviteCode: string): Promise<CalendarItem> {
-  const res = await apiClient.post<
-    Envelope<{
-      id: number;
-      name: string;
-      color: string;
-      type: 'PERSONAL' | 'SHARED';
-      visible: boolean;
-      inviteCode?: string;
-    }>
-  >(`/calendars/join/${encodeURIComponent(inviteCode.trim())}`);
-  const c = res.data.data;
-  return {
-    id: String(c.id),
-    name: c.name,
-    color: c.color,
-    type: c.type,
-    visible: c.visible,
-    inviteCode: c.inviteCode ?? undefined,
-  };
+  const res = await apiClient.post<Envelope<CalendarApiDto>>(
+    `/calendars/join/${encodeURIComponent(inviteCode.trim())}`,
+  );
+  return mapCalendarDto(res.data.data);
+}
+
+/** ISO 타임스탬프(UTC Z 포함)를 브라우저 로컬 시간(YYYY-MM-DDTHH:mm)으로 안전하게 변환 */
+function toLocalDateTimeInput(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 16);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const h = String(d.getHours()).padStart(2, '0');
+  const min = String(d.getMinutes()).padStart(2, '0');
+  return `${y}-${m}-${day}T${h}:${min}`;
 }
 
 export async function apiFetchEvents(): Promise<CalendarEvent[]> {
@@ -153,8 +166,8 @@ export async function apiFetchEvents(): Promise<CalendarEvent[]> {
     location: e.location ?? undefined,
     lat: e.lat ?? undefined,
     lng: e.lng ?? undefined,
-    startAt: e.startAt.slice(0, 16),
-    endAt: e.endAt.slice(0, 16),
+    startAt: toLocalDateTimeInput(e.startAt),
+    endAt: toLocalDateTimeInput(e.endAt),
     allDay: e.allDay,
     rrule: e.rrule ?? null,
     source: e.source === 'AI' ? 'AI' : 'MANUAL',
@@ -162,7 +175,7 @@ export async function apiFetchEvents(): Promise<CalendarEvent[]> {
       id: String(c.id),
       author: c.author,
       content: c.content,
-      createdAt: c.createdAt.slice(0, 16),
+      createdAt: toLocalDateTimeInput(c.createdAt),
     })),
   }));
 }
@@ -206,8 +219,8 @@ export async function apiCreateEvent(draft: Omit<CalendarEvent, 'id' | 'comments
     location: e.location ?? undefined,
     lat: e.lat ?? undefined,
     lng: e.lng ?? undefined,
-    startAt: e.startAt.slice(0, 16),
-    endAt: e.endAt.slice(0, 16),
+    startAt: toLocalDateTimeInput(e.startAt),
+    endAt: toLocalDateTimeInput(e.endAt),
     allDay: e.allDay,
     rrule: e.rrule ?? null,
     source: e.source === 'AI' ? 'AI' : 'MANUAL',
@@ -254,8 +267,8 @@ export async function apiUpdateEvent(id: string, draft: Omit<CalendarEvent, 'id'
     location: e.location ?? undefined,
     lat: e.lat ?? undefined,
     lng: e.lng ?? undefined,
-    startAt: e.startAt.slice(0, 16),
-    endAt: e.endAt.slice(0, 16),
+    startAt: toLocalDateTimeInput(e.startAt),
+    endAt: toLocalDateTimeInput(e.endAt),
     allDay: e.allDay,
     rrule: e.rrule ?? null,
     source: e.source === 'AI' ? 'AI' : 'MANUAL',

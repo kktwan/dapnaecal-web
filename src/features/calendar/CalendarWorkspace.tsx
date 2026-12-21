@@ -33,6 +33,7 @@ import {
   apiCreateCalendar,
   apiCreateEvent,
   apiCreateTodo,
+  apiDeleteCalendar,
   apiDeleteEvent,
   apiDeleteTodo,
   apiFetchCalendars,
@@ -42,6 +43,7 @@ import {
   apiToggleCalendarVisibility,
   apiToggleTodo,
   apiUpdateEvent,
+  apiUpdateProfileName,
 } from '@/features/api/client';
 import { type AuthUser } from '@/features/auth/AuthModal';
 import {
@@ -121,6 +123,8 @@ export function CalendarWorkspace() {
   const [showLeftDrawer, setShowLeftDrawer] = useState(false);
   const [showRightPanel, setShowRightPanel] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [editingNickname, setEditingNickname] = useState(false);
+  const [nicknameInput, setNicknameInput] = useState('');
   const [rightTab, setRightTab] = useState<'ai' | 'details'>('ai');
   const [darkMode, setDarkMode] = useState(false);
 
@@ -130,7 +134,9 @@ export function CalendarWorkspace() {
 
   const handleSseSync = useCallback(async (resource: string) => {
     try {
-      if (resource === 'events') {
+      if (resource === 'calendars') {
+        setCalendars(await apiFetchCalendars());
+      } else if (resource === 'events') {
         setEvents(await apiFetchEvents());
       } else if (resource === 'todos') {
         setTodos(await apiFetchTodos());
@@ -314,16 +320,43 @@ export function CalendarWorkspace() {
     }
   };
 
+  const handleDeleteCalendar = async (cal: CalendarItem) => {
+    if (cal.isDefault) {
+      toast.info('기본 캘린더는 삭제할 수 없습니다.');
+      return;
+    }
+    const isLeave = cal.type === 'SHARED' && cal.role && cal.role !== 'OWNER';
+    const msg = isLeave
+      ? `'${cal.name}' 공유 캘린더에서 나가시겠습니까?`
+      : `'${cal.name}' 캘린더와 포함된 일정이 모두 삭제됩니다. 삭제하시겠습니까?`;
+    if (!window.confirm(msg)) return;
+
+    if (hasServerAuth && /^\d+$/.test(cal.id)) {
+      try {
+        await apiDeleteCalendar(cal.id);
+      } catch {
+        toast.error('캘린더 삭제에 실패했습니다.');
+        return;
+      }
+    } else {
+      toast.info(isLeave ? `'${cal.name}'에서 나갔습니다.` : `캘린더 '${cal.name}'이 삭제되었습니다.`);
+    }
+    setCalendars((prev) => prev.filter((c) => c.id !== cal.id));
+    setEvents((prev) => prev.filter((ev) => ev.calendarId !== cal.id));
+    if (selectedEvent?.calendarId === cal.id) setSelectedEventId(null);
+  };
+
   const handleCopyInvite = async (code: string) => {
-    await navigator.clipboard.writeText(`${window.location.origin}/invite/${code}`);
+    await navigator.clipboard.writeText(code);
     setCopiedCode(code);
-    toast.success(`초대 링크가 복사되었습니다 (코드: ${code})`);
+    toast.success(`초대 코드가 복사되었습니다 (${code})`);
     setTimeout(() => setCopiedCode(null), 1800);
   };
 
   const handleJoinByCode = async (e: FormEvent) => {
     e.preventDefault();
-    const code = joinCodeInput.trim();
+    const raw = joinCodeInput.trim();
+    const code = raw.replace(/^.*\/invite\//i, '').replace(/\/+$/, '').trim();
     if (!code) return;
     if (!hasServerAuth) {
       toast.info('공유 캘린더 참여는 로그인 후 이용할 수 있습니다.');
@@ -443,43 +476,69 @@ export function CalendarWorkspace() {
       {items.map((cal) => (
         <div
           key={cal.id}
-          className="group flex items-center justify-between rounded-lg px-2 py-1.5 text-xs transition hover:bg-black/[0.04] dark:hover:bg-white/[0.05]"
+          className="group rounded-lg px-2 py-1.5 text-xs transition hover:bg-black/[0.04] dark:hover:bg-white/[0.05]"
         >
-          <label className="flex flex-1 min-w-0 items-center gap-2.5 cursor-pointer">
-            <button
-              type="button"
-              onClick={() => void handleToggleCalVisibility(cal.id)}
-              className="flex size-3.5 shrink-0 items-center justify-center rounded-[4px] border transition"
-              style={{
-                backgroundColor: cal.visible ? cal.color : 'transparent',
-                borderColor: cal.color,
-              }}
-              aria-label={`${cal.name} 표시 토글`}
-            >
-              {cal.visible && <Check className="size-2.5 text-white stroke-[3]" />}
-            </button>
-            <span
-              className={`truncate font-medium ${cal.visible ? '' : 'text-muted-foreground line-through'}`}
-            >
-              {cal.name}
-            </span>
-            {cal.type === 'SHARED' && (
-              <Users className="size-3 shrink-0 text-muted-foreground/70" />
-            )}
-          </label>
-          {cal.inviteCode && (
-            <button
-              type="button"
-              onClick={() => void handleCopyInvite(cal.inviteCode!)}
-              title="공유 초대 링크 복사"
-              className="rounded p-1 text-muted-foreground opacity-70 sm:opacity-0 transition group-hover:opacity-100 hover:bg-background hover:text-foreground"
-            >
-              {copiedCode === cal.inviteCode ? (
-                <Check className="size-3 text-emerald-500" />
-              ) : (
-                <Copy className="size-3" />
+          <div className="flex items-center justify-between gap-1">
+            <label className="flex flex-1 min-w-0 items-center gap-2.5 cursor-pointer">
+              <button
+                type="button"
+                onClick={() => void handleToggleCalVisibility(cal.id)}
+                className="flex size-3.5 shrink-0 items-center justify-center rounded-[4px] border transition"
+                style={{
+                  backgroundColor: cal.visible ? cal.color : 'transparent',
+                  borderColor: cal.color,
+                }}
+                aria-label={`${cal.name} 표시 토글`}
+              >
+                {cal.visible && <Check className="size-2.5 text-white stroke-[3]" />}
+              </button>
+              <span
+                className={`truncate font-medium ${cal.visible ? '' : 'text-muted-foreground line-through'}`}
+              >
+                {cal.name}
+              </span>
+              {cal.type === 'SHARED' && (
+                <Users className="size-3 shrink-0 text-muted-foreground/70" />
               )}
-            </button>
+            </label>
+            <div className="flex items-center gap-0.5 shrink-0">
+              {cal.inviteCode && (
+                <button
+                  type="button"
+                  onClick={() => void handleCopyInvite(cal.inviteCode!)}
+                  title={`초대 코드 복사 (${cal.inviteCode})`}
+                  className="rounded p-1 text-muted-foreground opacity-70 sm:opacity-0 transition group-hover:opacity-100 hover:bg-background hover:text-foreground"
+                >
+                  {copiedCode === cal.inviteCode ? (
+                    <Check className="size-3 text-emerald-500" />
+                  ) : (
+                    <Copy className="size-3" />
+                  )}
+                </button>
+              )}
+              {!cal.isDefault && calendars.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteCalendar(cal)}
+                  title={
+                    cal.type === 'SHARED' && cal.role && cal.role !== 'OWNER'
+                      ? '공유 캘린더 나가기'
+                      : '캘린더 삭제'
+                  }
+                  className="rounded p-1 text-muted-foreground opacity-70 sm:opacity-0 transition group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive"
+                >
+                  <Trash2 className="size-3" />
+                </button>
+              )}
+            </div>
+          </div>
+          {cal.type === 'SHARED' && cal.members && cal.members.length > 0 && (
+            <div className="mt-1 ml-6 flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground">
+              <span className="rounded bg-black/[0.05] dark:bg-white/[0.08] px-1.5 py-0.5 font-medium text-foreground/75">
+                {cal.members.length}명
+              </span>
+              <span className="truncate">{cal.members.join(', ')}</span>
+            </div>
           )}
         </div>
       ))}
@@ -709,10 +768,85 @@ export function CalendarWorkspace() {
                       </div>
                     </div>
                     <div className="my-1 border-t border-border/70" />
+                    {editingNickname ? (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const trimmed = nicknameInput.trim();
+                          if (!trimmed) return;
+                          void (async () => {
+                            try {
+                              if (hasServerAuth && user) {
+                                const updated = await apiUpdateProfileName(trimmed);
+                                const nextUser: AuthUser = {
+                                  ...user,
+                                  name: updated.name,
+                                  email: updated.email,
+                                  provider: updated.provider,
+                                  avatarUrl: updated.avatarUrl,
+                                };
+                                setUser(nextUser);
+                                setStoredAuthSession(nextUser, getStoredAccessToken());
+                                const [cals, evs] = await Promise.all([
+                                  apiFetchCalendars(),
+                                  apiFetchEvents(),
+                                ]);
+                                if (cals.length > 0) setCalendars(cals);
+                                setEvents(evs);
+                              } else if (user) {
+                                const nextUser: AuthUser = { ...user, name: trimmed };
+                                setUser(nextUser);
+                              }
+                              toast.success(`닉네임이 '${trimmed}'(으)로 변경되었습니다.`);
+                              setEditingNickname(false);
+                            } catch {
+                              toast.error('닉네임 변경에 실패했습니다.');
+                            }
+                          })();
+                        }}
+                        className="space-y-1.5 px-1.5 py-1.5"
+                      >
+                        <Input
+                          value={nicknameInput}
+                          onChange={(e) => setNicknameInput(e.target.value)}
+                          placeholder="새 닉네임 입력"
+                          maxLength={30}
+                          autoFocus
+                          className="h-7 text-xs"
+                        />
+                        <div className="flex gap-1">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setEditingNickname(false)}
+                            className="flex-1 h-6 text-[11px]"
+                          >
+                            취소
+                          </Button>
+                          <Button type="submit" size="sm" className="flex-1 h-6 text-[11px]">
+                            저장
+                          </Button>
+                        </div>
+                      </form>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNicknameInput(user.name);
+                          setEditingNickname(true);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium text-foreground transition hover:bg-secondary"
+                      >
+                        <Pencil className="size-3.5 text-muted-foreground" />
+                        닉네임 변경
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
                         setShowUserMenu(false);
+                        setEditingNickname(false);
                         setStoredAuthSession(null);
                         setUser(null);
                         toast.info('로그아웃되었습니다.');
