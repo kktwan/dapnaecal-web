@@ -170,6 +170,8 @@ export function CalendarWorkspace() {
   const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null);
   const [showLeftDrawer, setShowLeftDrawer] = useState(false);
   const [showRightPanel, setShowRightPanel] = useState(false);
+  const [draggingEventId, setDraggingEventId] = useState<string | null>(null);
+  const [dragOverDateKey, setDragOverDateKey] = useState<string | null>(null);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showNotifMenu, setShowNotifMenu] = useState(false);
   const [editingNickname, setEditingNickname] = useState(false);
@@ -423,6 +425,45 @@ export function CalendarWorkspace() {
     } else {
       toast.success(`일정 '${draft.title}'이 수정되었습니다.`);
     }
+  };
+
+  const handleMoveEventToDate = async (eventId: string, targetDateKey: string) => {
+    const ev = events.find((item) => item.id === eventId);
+    if (!ev) return;
+    const origStartDate = ev.startAt.slice(0, 10);
+    if (origStartDate === targetDateKey) return;
+
+    const [sy, sm, sd] = origStartDate.split('-').map(Number);
+    const [ey, em, ed] = ev.endAt.slice(0, 10).split('-').map(Number);
+    const spanDays = Math.max(
+      0,
+      Math.round(
+        (new Date(ey, em - 1, ed).getTime() - new Date(sy, sm - 1, sd).getTime()) /
+          (1000 * 60 * 60 * 24),
+      ),
+    );
+    const [ty, tm, td] = targetDateKey.split('-').map(Number);
+    const nextEndDate = new Date(ty, tm - 1, td + spanDays);
+    const nextEndDateKey = toLocalDateKey(nextEndDate);
+
+    const nextStartAt = `${targetDateKey}${ev.startAt.slice(10)}`;
+    const nextEndAt = `${nextEndDateKey}${ev.endAt.slice(10)}`;
+
+    await handleUpdateEvent(ev.id, {
+      calendarId: ev.calendarId,
+      title: ev.title,
+      description: ev.description,
+      location: ev.location,
+      lat: ev.lat,
+      lng: ev.lng,
+      startAt: nextStartAt,
+      endAt: nextEndAt,
+      allDay: ev.allDay,
+      rrule: ev.rrule,
+      source: ev.source,
+      reminderMinutes: ev.reminderMinutes,
+    });
+    setSelectedDateKey(targetDateKey);
   };
 
   const handleDeleteEvent = async (id: string) => {
@@ -1363,14 +1404,31 @@ export function CalendarWorkspace() {
                           setEditingEvent(null);
                           setModalDateKey(key);
                         }}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = 'move';
+                          if (dragOverDateKey !== key) setDragOverDateKey(key);
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverDateKey === key) setDragOverDateKey(null);
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const evId = e.dataTransfer.getData('text/plain') || draggingEventId;
+                          setDraggingEventId(null);
+                          setDragOverDateKey(null);
+                          if (evId) void handleMoveEventToDate(evId, key);
+                        }}
                         className={`group flex min-h-0 flex-col overflow-hidden p-1 sm:p-1.5 cursor-pointer transition hover:bg-secondary/35 ${
-                          isSelectedDay
-                            ? 'bg-violet-500/[0.06] ring-2 ring-inset ring-violet-500/45'
-                            : !isCurrentMonth
-                              ? 'bg-secondary/20 opacity-45'
-                              : isWeekend
-                                ? 'bg-secondary/10'
-                                : ''
+                          dragOverDateKey === key
+                            ? 'bg-blue-500/12 ring-2 ring-inset ring-blue-500/60'
+                            : isSelectedDay
+                              ? 'bg-violet-500/[0.06] ring-2 ring-inset ring-violet-500/45'
+                              : !isCurrentMonth
+                                ? 'bg-secondary/20 opacity-45'
+                                : isWeekend
+                                  ? 'bg-secondary/10'
+                                  : ''
                         }`}
                       >
                         <div className="flex items-center justify-center sm:justify-between mb-1">
@@ -1426,6 +1484,17 @@ export function CalendarWorkspace() {
                               <button
                                 key={ev.id}
                                 type="button"
+                                draggable
+                                onDragStart={(e) => {
+                                  e.stopPropagation();
+                                  e.dataTransfer.setData('text/plain', ev.id);
+                                  e.dataTransfer.effectAllowed = 'move';
+                                  setDraggingEventId(ev.id);
+                                }}
+                                onDragEnd={() => {
+                                  setDraggingEventId(null);
+                                  setDragOverDateKey(null);
+                                }}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setSelectedEventId(ev.id);
@@ -1438,9 +1507,9 @@ export function CalendarWorkspace() {
                                   setEditingEvent(ev);
                                   setModalDateKey(ev.startAt.slice(0, 10));
                                 }}
-                                className={`flex w-full items-center gap-1 truncate rounded-r-md rounded-l-[2px] px-1.5 py-[3px] text-left text-[11px] font-medium transition ${
+                                className={`flex w-full items-center gap-1 truncate rounded-r-md rounded-l-[2px] px-1.5 py-[3px] text-left text-[11px] font-medium transition cursor-grab active:cursor-grabbing ${
                                   isSelected ? 'ring-1 ring-foreground/30' : ''
-                                }`}
+                                } ${draggingEventId === ev.id ? 'opacity-45' : ''}`}
                                 style={{
                                   backgroundColor: `${color}1C`,
                                   borderLeft: `3px solid ${color}`,
@@ -1537,7 +1606,27 @@ export function CalendarWorkspace() {
                     .filter((e) => eventOccursOnDate(e, key))
                     .sort((a, b) => a.startAt.localeCompare(b.startAt));
                   return (
-                    <div key={key} className="flex flex-col min-w-0">
+                    <div
+                      key={key}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = 'move';
+                        if (dragOverDateKey !== key) setDragOverDateKey(key);
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverDateKey === key) setDragOverDateKey(null);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const evId = e.dataTransfer.getData('text/plain') || draggingEventId;
+                        setDraggingEventId(null);
+                        setDragOverDateKey(null);
+                        if (evId) void handleMoveEventToDate(evId, key);
+                      }}
+                      className={`flex flex-col min-w-0 transition ${
+                        dragOverDateKey === key ? 'bg-blue-500/10' : ''
+                      }`}
+                    >
                       <div
                         onClick={() => handleSelectDate(day)}
                         onDoubleClick={() => setModalDateKey(key)}
@@ -1567,12 +1656,25 @@ export function CalendarWorkspace() {
                             <button
                               key={ev.id}
                               type="button"
+                              draggable
+                              onDragStart={(e) => {
+                                e.stopPropagation();
+                                e.dataTransfer.setData('text/plain', ev.id);
+                                e.dataTransfer.effectAllowed = 'move';
+                                setDraggingEventId(ev.id);
+                              }}
+                              onDragEnd={() => {
+                                setDraggingEventId(null);
+                                setDragOverDateKey(null);
+                              }}
                               onClick={() => {
                                 setSelectedEventId(ev.id);
                                 setRightTab('details');
                                 setShowRightPanel(true);
                               }}
-                              className="w-full rounded-r-lg rounded-l-[3px] p-1 sm:p-1.5 text-left text-[10px] sm:text-[11px] transition hover:brightness-95"
+                              className={`w-full rounded-r-lg rounded-l-[3px] p-1 sm:p-1.5 text-left text-[10px] sm:text-[11px] transition hover:brightness-95 cursor-grab active:cursor-grabbing ${
+                                draggingEventId === ev.id ? 'opacity-45' : ''
+                              }`}
                               style={{
                                 backgroundColor: `${color}1C`,
                                 borderLeft: `3px solid ${color}`,
