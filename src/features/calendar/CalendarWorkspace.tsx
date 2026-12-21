@@ -1,4 +1,5 @@
 import {
+  Bell,
   CalendarDays,
   Check,
   CheckCircle2,
@@ -123,6 +124,7 @@ export function CalendarWorkspace() {
   const [showLeftDrawer, setShowLeftDrawer] = useState(false);
   const [showRightPanel, setShowRightPanel] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showNotifMenu, setShowNotifMenu] = useState(false);
   const [editingNickname, setEditingNickname] = useState(false);
   const [nicknameInput, setNicknameInput] = useState('');
   const [rightTab, setRightTab] = useState<'ai' | 'details'>('ai');
@@ -146,7 +148,13 @@ export function CalendarWorkspace() {
     }
   }, []);
 
-  const { sseConnected } = useSseNotifications(hasServerAuth, (r) => void handleSseSync(r));
+  const {
+    sseConnected,
+    notifications,
+    unreadCount,
+    markAllRead,
+    clearNotifications,
+  } = useSseNotifications(hasServerAuth, (r) => void handleSseSync(r));
 
   const [showNewCal, setShowNewCal] = useState(false);
   const [newCalName, setNewCalName] = useState('');
@@ -698,7 +706,97 @@ export function CalendarWorkspace() {
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          {user && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowUserMenu(false);
+                  setShowNotifMenu((prev) => {
+                    const next = !prev;
+                    if (next) markAllRead();
+                    return next;
+                  });
+                }}
+                className="relative rounded-lg p-1.5 text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+                aria-label="알림 목록"
+                title="실시간 알림"
+              >
+                <Bell className="size-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex min-w-4 h-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white ring-2 ring-background">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {showNotifMenu && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setShowNotifMenu(false)}
+                  />
+                  <div className="absolute right-0 top-10 z-50 w-72 sm:w-80 overflow-hidden rounded-2xl border border-border bg-card shadow-xl">
+                    <div className="flex items-center justify-between border-b border-border/70 px-3.5 py-2.5">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-bold">알림</span>
+                        <span
+                          className={`size-1.5 rounded-full ${
+                            sseConnected ? 'bg-emerald-500' : 'bg-muted-foreground/40'
+                          }`}
+                          title={sseConnected ? '실시간 연결됨' : '연결 대기중'}
+                        />
+                      </div>
+                      {notifications.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={clearNotifications}
+                          className="text-[11px] font-medium text-muted-foreground transition hover:text-foreground"
+                        >
+                          비우기
+                        </button>
+                      )}
+                    </div>
+                    <div className="max-h-72 overflow-y-auto divide-y divide-border/50">
+                      {notifications.length === 0 ? (
+                        <div className="flex flex-col items-center justify-center py-8 text-center">
+                          <Bell className="size-5 text-muted-foreground/40 mb-1.5" />
+                          <p className="text-xs text-muted-foreground">새로운 알림이 없습니다.</p>
+                        </div>
+                      ) : (
+                        notifications.map((n) => {
+                          const d = new Date(n.timestamp);
+                          const timeStr = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+                          const dotColor =
+                            n.type === 'success'
+                              ? 'bg-emerald-500'
+                              : n.type === 'error'
+                                ? 'bg-rose-500'
+                                : 'bg-blue-500';
+                          return (
+                            <div
+                              key={n.id}
+                              className="flex items-start gap-2.5 px-3.5 py-2.5 text-xs hover:bg-secondary/40 transition"
+                            >
+                              <span className={`mt-1.5 size-1.5 shrink-0 rounded-full ${dotColor}`} />
+                              <div className="min-w-0 flex-1">
+                                <p className="leading-snug text-foreground/90 break-words">
+                                  {n.message}
+                                </p>
+                                <p className="mt-0.5 text-[10px] text-muted-foreground">{timeStr}</p>
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
           <button
             type="button"
             onClick={() => setDarkMode((d) => !d)}

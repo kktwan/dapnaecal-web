@@ -1,6 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useToast } from '@/core/ui';
 import { getStoredAccessToken } from '@/features/auth/auth-store';
+
+export interface SseNotificationItem {
+  id: string;
+  type: 'success' | 'error' | 'info';
+  message: string;
+  timestamp: number;
+  read: boolean;
+}
 
 export function useSseNotifications(
   enabled: boolean,
@@ -8,11 +16,20 @@ export function useSseNotifications(
 ) {
   const toast = useToast();
   const [connected, setConnected] = useState(false);
+  const [notifications, setNotifications] = useState<SseNotificationItem[]>([]);
 
   const onSyncRef = useRef(onSync);
   const toastRef = useRef(toast);
   onSyncRef.current = onSync;
   toastRef.current = toast;
+
+  const markAllRead = useCallback(() => {
+    setNotifications((prev) => prev.map((n) => (n.read ? n : { ...n, read: true })));
+  }, []);
+
+  const clearNotifications = useCallback(() => {
+    setNotifications([]);
+  }, []);
 
   useEffect(() => {
     if (!enabled) {
@@ -39,9 +56,21 @@ export function useSseNotifications(
         const data = JSON.parse((event as MessageEvent).data) as {
           type?: 'success' | 'error' | 'info';
           message?: string;
+          timestamp?: number;
         };
         if (data.message) {
-          toastRef.current.show(data.type ?? 'info', data.message, 3200);
+          const type = data.type ?? 'info';
+          toastRef.current.show(type, data.message, 3600);
+          setNotifications((prev) => [
+            {
+              id: `ntf-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              type,
+              message: data.message!,
+              timestamp: data.timestamp ?? Date.now(),
+              read: false,
+            },
+            ...prev.slice(0, 29),
+          ]);
         }
       } catch {
         // ignore
@@ -67,5 +96,13 @@ export function useSseNotifications(
     };
   }, [enabled]);
 
-  return { sseConnected: connected };
+  const unreadCount = notifications.filter((n) => !n.read).length;
+
+  return {
+    sseConnected: connected,
+    notifications,
+    unreadCount,
+    markAllRead,
+    clearNotifications,
+  };
 }
