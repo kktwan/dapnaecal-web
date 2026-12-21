@@ -41,14 +41,8 @@ export function useSseNotifications(
 
     const es = new EventSource(`/api/v1/sse/stream?token=${encodeURIComponent(token)}`);
 
-    es.addEventListener('connected', (event) => {
+    es.addEventListener('connected', () => {
       setConnected(true);
-      try {
-        const data = JSON.parse((event as MessageEvent).data) as { message?: string };
-        if (data.message) toastRef.current.info(data.message, 2500);
-      } catch {
-        // ignore
-      }
     });
 
     es.addEventListener('notification', (event) => {
