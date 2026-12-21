@@ -18,6 +18,7 @@ import {
   PanelRight,
   Pencil,
   Plus,
+  RefreshCw,
   Repeat,
   Sparkles,
   Sun,
@@ -37,6 +38,7 @@ import {
   apiDeleteCalendar,
   apiDeleteEvent,
   apiDeleteTodo,
+  apiExtendSession,
   apiFetchCalendars,
   apiFetchEvents,
   apiFetchTodos,
@@ -100,6 +102,26 @@ function eventOccursOnDate(event: CalendarEvent, dateKey: string): boolean {
   return dateKey >= startKey && dateKey <= endKey;
 }
 
+function getJwtRemainingSeconds(token: string | null): number | null {
+  if (!token) return null;
+  try {
+    const payloadPart = token.split('.')[1];
+    if (!payloadPart) return null;
+    const base64 = payloadPart.replace(/-/g, '+').replace(/_/g, '/');
+    const json = JSON.parse(atob(base64)) as { exp?: number };
+    if (typeof json.exp !== 'number') return null;
+    return Math.max(0, Math.floor(json.exp - Date.now() / 1000));
+  } catch {
+    return null;
+  }
+}
+
+function formatSessionTimer(totalSeconds: number): string {
+  const m = Math.floor(totalSeconds / 60);
+  const s = totalSeconds % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
 const PROVIDER_BADGE: Record<AuthUser['provider'], { label: string; bg: string; text: string }> = {
   KAKAO: { label: '카카오', bg: '#FEE500', text: '#191919' },
   NAVER: { label: '네이버', bg: '#03C75A', text: '#FFFFFF' },
@@ -133,6 +155,45 @@ export function CalendarWorkspace() {
   const toast = useToast();
   const [user, setUser] = useState<AuthUser | null>(() => getStoredAuthUser());
   const hasServerAuth = Boolean(user && getStoredAccessToken());
+  const [sessionRemainingSec, setSessionRemainingSec] = useState<number | null>(() =>
+    getJwtRemainingSeconds(getStoredAccessToken()),
+  );
+  const [extendingSession, setExtendingSession] = useState(false);
+
+  useEffect(() => {
+    if (!hasServerAuth) {
+      setSessionRemainingSec(null);
+      return;
+    }
+    const tick = () => {
+      const rem = getJwtRemainingSeconds(getStoredAccessToken());
+      setSessionRemainingSec(rem);
+      if (rem === 0) {
+        setStoredAuthSession(null);
+        setUser(null);
+        toast.info('로그인 세션이 만료되었습니다. 다시 로그인해 주세요.');
+        void navigateRouter('/', { replace: true });
+      }
+    };
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [hasServerAuth, navigateRouter, toast]);
+
+  const handleExtendSession = async () => {
+    if (extendingSession || !hasServerAuth || !user) return;
+    setExtendingSession(true);
+    try {
+      const data = await apiExtendSession();
+      setStoredAuthSession(user, data.accessToken);
+      setSessionRemainingSec(getJwtRemainingSeconds(data.accessToken));
+      toast.success('로그인 시간이 30분 연장되었습니다.');
+    } catch {
+      toast.error('세션 연장에 실패했습니다. 다시 로그인해 주세요.');
+    } finally {
+      setExtendingSession(false);
+    }
+  };
 
   const handleSseSync = useCallback(async (resource: string) => {
     try {
@@ -707,6 +768,26 @@ export function CalendarWorkspace() {
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
+          {hasServerAuth && sessionRemainingSec !== null && (
+            <button
+              type="button"
+              onClick={() => void handleExtendSession()}
+              disabled={extendingSession}
+              title="클릭하여 로그인 시간 30분 연장"
+              className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium tabular-nums transition ${
+                sessionRemainingSec <= 300
+                  ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20'
+                  : 'border-border/80 bg-secondary/40 text-muted-foreground hover:bg-secondary hover:text-foreground'
+              }`}
+            >
+              <Clock className="size-3 shrink-0" />
+              <span>{formatSessionTimer(sessionRemainingSec)}</span>
+              <RefreshCw
+                className={`size-3 shrink-0 opacity-75 ${extendingSession ? 'animate-spin' : ''}`}
+              />
+            </button>
+          )}
+
           {user && (
             <div className="relative">
               <button

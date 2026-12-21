@@ -69,6 +69,11 @@ export async function apiUpdateProfileName(name: string) {
   return res.data.data;
 }
 
+export async function apiExtendSession() {
+  const res = await apiClient.post<Envelope<AuthResponseData>>('/auth/extend');
+  return res.data.data;
+}
+
 export async function apiSearchPlaces(q: string): Promise<PlaceResult[]> {
   if (!q.trim()) return [];
   const res = await apiClient.get<Envelope<PlaceResult[]>>('/places/search', { params: { q } });
