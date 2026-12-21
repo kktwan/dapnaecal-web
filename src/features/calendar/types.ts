@@ -32,6 +32,7 @@ export interface CalendarEvent {
   allDay: boolean;
   rrule?: string | null;
   source: 'MANUAL' | 'AI';
+  reminderMinutes?: number | null;
   comments: EventComment[];
 }
 

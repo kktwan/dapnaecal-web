@@ -1,4 +1,4 @@
-import { AlignLeft, Calendar, Clock, Loader2, MapPin, Search, Users, X } from 'lucide-react';
+import { AlignLeft, Bell, Calendar, Clock, Loader2, MapPin, Search, Users, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { apiSearchPlaces, type PlaceResult } from '@/features/api/client';
 import type { CalendarEvent, CalendarItem } from '@/features/calendar/types';
@@ -66,6 +66,13 @@ export function EventModal({
   const [placeResults, setPlaceResults] = useState<PlaceResult[]>([]);
   const [searchingPlace, setSearchingPlace] = useState(false);
   const [description, setDescription] = useState(initialEvent?.description ?? '');
+  const [reminderMinutes, setReminderMinutes] = useState<string>(
+    initialEvent
+      ? initialEvent.reminderMinutes != null
+        ? String(initialEvent.reminderMinutes)
+        : ''
+      : '10',
+  );
 
   const handlePlaceSearch = async () => {
     if (!location.trim()) return;
@@ -101,6 +108,7 @@ export function EventModal({
         description: description.trim() || undefined,
         rrule: initialEvent?.rrule,
         source: initialEvent?.source ?? 'MANUAL',
+        reminderMinutes: reminderMinutes === '' ? null : Number(reminderMinutes),
       },
       initialEvent?.id,
     );
@@ -266,6 +274,26 @@ export function EventModal({
                 </div>
               )}
             </div>
+          </div>
+
+          {/* 일정 시작 전 알림 (리마인더) */}
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-background px-3 py-2">
+            <span className="inline-flex items-center gap-2 text-xs font-medium text-foreground/85">
+              <Bell className="size-3.5 text-muted-foreground" />
+              일정 알림
+            </span>
+            <select
+              value={reminderMinutes}
+              onChange={(e) => setReminderMinutes(e.target.value)}
+              className="h-7 rounded-lg border border-border bg-secondary/40 px-2 text-xs font-medium outline-none focus:border-foreground/40"
+            >
+              <option value="">알림 없음</option>
+              <option value="0">일정 시작 시</option>
+              <option value="10">10분 전</option>
+              <option value="30">30분 전</option>
+              <option value="60">1시간 전</option>
+              <option value="1440">하루 전</option>
+            </select>
           </div>
 
           {/* 장소 검색 */}

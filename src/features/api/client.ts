@@ -164,6 +164,7 @@ export async function apiFetchEvents(): Promise<CalendarEvent[]> {
         allDay: boolean;
         rrule?: string;
         source: 'MANUAL' | 'AI';
+        reminderMinutes?: number | null;
         comments: Array<{ id: number; author: string; content: string; createdAt: string }>;
       }>
     >
@@ -181,6 +182,7 @@ export async function apiFetchEvents(): Promise<CalendarEvent[]> {
     allDay: e.allDay,
     rrule: e.rrule ?? null,
     source: e.source === 'AI' ? 'AI' : 'MANUAL',
+    reminderMinutes: e.reminderMinutes ?? null,
     comments: (e.comments ?? []).map((c) => ({
       id: String(c.id),
       author: c.author,
@@ -206,6 +208,7 @@ export async function apiCreateEvent(draft: Omit<CalendarEvent, 'id' | 'comments
       allDay: boolean;
       rrule?: string;
       source: 'MANUAL' | 'AI';
+      reminderMinutes?: number | null;
     }>
   >('/events', {
     calendarId: Number(draft.calendarId),
@@ -219,6 +222,7 @@ export async function apiCreateEvent(draft: Omit<CalendarEvent, 'id' | 'comments
     allDay: draft.allDay,
     rrule: draft.rrule,
     source: draft.source,
+    reminderMinutes: draft.reminderMinutes ?? null,
   });
   const e = res.data.data;
   return {
@@ -234,6 +238,7 @@ export async function apiCreateEvent(draft: Omit<CalendarEvent, 'id' | 'comments
     allDay: e.allDay,
     rrule: e.rrule ?? null,
     source: e.source === 'AI' ? 'AI' : 'MANUAL',
+    reminderMinutes: e.reminderMinutes ?? null,
     comments: [],
   } satisfies CalendarEvent;
 }
@@ -254,6 +259,7 @@ export async function apiUpdateEvent(id: string, draft: Omit<CalendarEvent, 'id'
       allDay: boolean;
       rrule?: string;
       source: 'MANUAL' | 'AI';
+      reminderMinutes?: number | null;
     }>
   >(`/events/${id}`, {
     calendarId: Number(draft.calendarId),
@@ -267,6 +273,7 @@ export async function apiUpdateEvent(id: string, draft: Omit<CalendarEvent, 'id'
     allDay: draft.allDay,
     rrule: draft.rrule,
     source: draft.source,
+    reminderMinutes: draft.reminderMinutes ?? null,
   });
   const e = res.data.data;
   return {
@@ -282,6 +289,7 @@ export async function apiUpdateEvent(id: string, draft: Omit<CalendarEvent, 'id'
     allDay: e.allDay,
     rrule: e.rrule ?? null,
     source: e.source === 'AI' ? 'AI' : 'MANUAL',
+    reminderMinutes: e.reminderMinutes ?? null,
   };
 }
 
@@ -373,4 +381,27 @@ export async function apiFetchAiChatHistory(): Promise<AiChatHistoryDto[]> {
 
 export async function apiClearAiChatHistory() {
   await apiClient.delete('/ai/chat/history');
+}
+
+export async function apiGetVapidPublicKey(): Promise<{ enabled: boolean; publicKey: string }> {
+  const res = await apiClient.get<Envelope<{ enabled: boolean; publicKey: string }>>(
+    '/push/vapid-public-key',
+  );
+  return res.data.data ?? { enabled: false, publicKey: '' };
+}
+
+export async function apiSubscribePush(payload: {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}) {
+  await apiClient.post('/push/subscribe', payload);
+}
+
+export async function apiUnsubscribePush(endpoint: string) {
+  await apiClient.delete('/push/subscribe', { data: { endpoint } });
+}
+
+export async function apiSendTestPush() {
+  await apiClient.post('/push/test');
 }

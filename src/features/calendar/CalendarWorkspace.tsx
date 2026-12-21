@@ -61,6 +61,12 @@ import { MiniCalendar } from '@/features/calendar/MiniCalendar';
 import { FloatingTodayDock } from '@/features/sse/FloatingTodayDock';
 import { useSseNotifications } from '@/features/sse/useSseNotifications';
 import {
+  getExistingPushSubscription,
+  sendTestWebPush,
+  subscribeWebPush,
+  unsubscribeWebPush,
+} from '@/features/push/web-push';
+import {
   INITIAL_CALENDARS,
   INITIAL_EVENTS,
   INITIAL_TODOS,
@@ -160,6 +166,49 @@ export function CalendarWorkspace() {
     getJwtRemainingSeconds(getStoredAccessToken()),
   );
   const [extendingSession, setExtendingSession] = useState(false);
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [pushLoading, setPushLoading] = useState(false);
+
+  useEffect(() => {
+    if (!hasServerAuth) {
+      setPushSubscribed(false);
+      return;
+    }
+    void getExistingPushSubscription().then((sub) => setPushSubscribed(Boolean(sub)));
+  }, [hasServerAuth]);
+
+  const handleTogglePush = async () => {
+    if (pushLoading || !hasServerAuth) return;
+    setPushLoading(true);
+    try {
+      if (pushSubscribed) {
+        await unsubscribeWebPush();
+        setPushSubscribed(false);
+        toast.info('휴대폰/브라우저 푸시 알림이 꺼졌습니다.');
+      } else {
+        const res = await subscribeWebPush();
+        if (res.ok) {
+          setPushSubscribed(true);
+          toast.success('휴대폰/브라우저 푸시 알림이 켜졌습니다!');
+        } else if (res.reason) {
+          toast.info(res.reason);
+        }
+      }
+    } catch {
+      toast.error('푸시 알림 설정 중 오류가 발생했습니다.');
+    } finally {
+      setPushLoading(false);
+    }
+  };
+
+  const handleSendTestPush = async () => {
+    try {
+      await sendTestWebPush();
+      toast.info('테스트 푸시를 발송했습니다! 잠시 후 기기 알림을 확인해 주세요.');
+    } catch {
+      toast.error('테스트 푸시 발송에 실패했습니다.');
+    }
+  };
 
   useEffect(() => {
     if (!hasServerAuth) {
@@ -855,15 +904,40 @@ export function CalendarWorkspace() {
                           title={sseConnected ? '실시간 연결됨' : '연결 대기중'}
                         />
                       </div>
-                      {notifications.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={clearNotifications}
-                          className="text-[11px] font-medium text-muted-foreground transition hover:text-foreground"
-                        >
-                          비우기
-                        </button>
-                      )}
+                      <div className="flex items-center gap-2">
+                        {hasServerAuth && (
+                          <button
+                            type="button"
+                            disabled={pushLoading}
+                            onClick={() => void handleTogglePush()}
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold transition ${
+                              pushSubscribed
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25'
+                                : 'bg-violet-500/15 text-violet-700 dark:text-violet-300 hover:bg-violet-500/25'
+                            }`}
+                          >
+                            {pushLoading ? '처리중...' : pushSubscribed ? '푸시 켜짐' : '푸시 켜기'}
+                          </button>
+                        )}
+                        {hasServerAuth && pushSubscribed && (
+                          <button
+                            type="button"
+                            onClick={() => void handleSendTestPush()}
+                            className="text-[10px] font-medium text-muted-foreground transition hover:text-foreground"
+                          >
+                            테스트
+                          </button>
+                        )}
+                        {notifications.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={clearNotifications}
+                            className="text-[11px] font-medium text-muted-foreground transition hover:text-foreground"
+                          >
+                            비우기
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <div className="max-h-72 overflow-y-auto divide-y divide-border/50">
                       {notifications.length === 0 ? (

@@ -1,0 +1,25 @@
+{
+  "name": "답내캘 — AI 캘린더",
+  "short_name": "답내캘",
+  "description": "답답해서 내가 만든 가장 편한 AI · 공유 캘린더",
+  "start_url": "/calendar",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F2F3F6",
+  "theme_color": "#14171F",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
