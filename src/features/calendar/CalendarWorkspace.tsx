@@ -1069,7 +1069,10 @@ export function CalendarWorkspace() {
 
               <button
                 type="button"
-                onClick={() => setModalDateKey(selectedDateKey)}
+                onClick={() => {
+                  setEditingEvent(null);
+                  setModalDateKey(selectedDateKey);
+                }}
                 className="inline-flex h-8 items-center gap-1 rounded-lg bg-foreground px-2.5 sm:px-3 text-xs font-semibold text-background transition hover:opacity-90"
               >
                 <Plus className="size-3.5" />
@@ -1155,7 +1158,10 @@ export function CalendarWorkspace() {
                       <div
                         key={key}
                         onClick={() => handleSelectDate(day)}
-                        onDoubleClick={() => setModalDateKey(key)}
+                        onDoubleClick={() => {
+                          setEditingEvent(null);
+                          setModalDateKey(key);
+                        }}
                         className={`group flex min-h-0 flex-col overflow-hidden p-1 sm:p-1.5 cursor-pointer transition hover:bg-secondary/35 ${
                           isSelectedDay
                             ? 'bg-violet-500/[0.06] ring-2 ring-inset ring-violet-500/45'
@@ -1186,6 +1192,7 @@ export function CalendarWorkspace() {
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
+                              setEditingEvent(null);
                               setModalDateKey(key);
                             }}
                             title="이 날짜에 일정 추가"
@@ -1223,6 +1230,12 @@ export function CalendarWorkspace() {
                                   setSelectedEventId(ev.id);
                                   setRightTab('details');
                                   setShowRightPanel(true);
+                                }}
+                                onDoubleClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedEventId(ev.id);
+                                  setEditingEvent(ev);
+                                  setModalDateKey(ev.startAt.slice(0, 10));
                                 }}
                                 className={`flex w-full items-center gap-1 truncate rounded-r-md rounded-l-[2px] px-1.5 py-[3px] text-left text-[11px] font-medium transition ${
                                   isSelected ? 'ring-1 ring-foreground/30' : ''
@@ -1262,7 +1275,10 @@ export function CalendarWorkspace() {
                     <span className="text-xs font-bold">{selectedDateKey} 일정</span>
                     <button
                       type="button"
-                      onClick={() => setModalDateKey(selectedDateKey)}
+                      onClick={() => {
+                        setEditingEvent(null);
+                        setModalDateKey(selectedDateKey);
+                      }}
                       className="inline-flex items-center gap-1 text-[11px] font-semibold text-violet-600"
                     >
                       <Plus className="size-3" /> 추가
