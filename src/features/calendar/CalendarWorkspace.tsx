@@ -839,7 +839,7 @@ export function CalendarWorkspace() {
             className="size-7 rounded-lg ring-1 ring-black/10 dark:ring-white/10"
           />
           <span className="text-sm font-bold tracking-tight">답내캘</span>
-          <span className="rounded-md bg-[#C8A25A]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#9A7835] dark:text-[#DFC180]">
+          <span className="rounded-md bg-violet-500/12 px-1.5 py-0.5 text-[10px] font-semibold text-violet-600 dark:text-violet-400">
             AI
           </span>
         </div>
@@ -915,7 +915,7 @@ export function CalendarWorkspace() {
                             className={`rounded-full px-2 py-0.5 text-[10px] font-semibold transition ${
                               pushSubscribed
                                 ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25'
-                                : 'bg-[#C8A25A]/15 text-[#9A7835] dark:text-[#DFC180] hover:bg-[#C8A25A]/25'
+                                : 'bg-violet-500/15 text-violet-700 dark:text-violet-300 hover:bg-violet-500/25'
                             }`}
                           >
                             {pushLoading ? '처리중...' : pushSubscribed ? '푸시 켜짐' : '푸시 켜기'}
@@ -1156,7 +1156,7 @@ export function CalendarWorkspace() {
 
       <div className="relative mx-auto flex flex-1 min-h-0 w-full max-w-[1640px] overflow-clip bg-background">
         {/* ── 데스크톱 좌측 사이드바 ── */}
-        <aside className="hidden md:flex w-[252px] shrink-0 flex-col border-r border-border/70 bg-[#F6F4EF] dark:bg-[#111318]">
+        <aside className="hidden md:flex w-[252px] shrink-0 flex-col border-r border-border/70 bg-[#F7F8FA] dark:bg-[#111318]">
           {sidebarContent}
         </aside>
 
@@ -1168,7 +1168,7 @@ export function CalendarWorkspace() {
           />
         )}
         <aside
-          className={`fixed inset-y-0 left-0 z-50 flex w-[272px] flex-col border-r border-border bg-[#F6F4EF] dark:bg-[#111318] shadow-2xl transition-transform duration-300 ease-out md:hidden ${
+          className={`fixed inset-y-0 left-0 z-50 flex w-[272px] flex-col border-r border-border bg-[#F7F8FA] dark:bg-[#111318] shadow-2xl transition-transform duration-300 ease-out md:hidden ${
             showLeftDrawer ? 'translate-x-0 pointer-events-auto' : '-translate-x-full pointer-events-none'
           }`}
         >
@@ -1267,7 +1267,7 @@ export function CalendarWorkspace() {
                 onClick={() => setShowRightPanel((v) => !v)}
                 className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2 sm:px-2.5 text-xs font-medium transition ${
                   showRightPanel
-                    ? 'border-[#C8A25A]/50 bg-[#C8A25A]/12 text-[#8F6D2C] dark:text-[#DFC180]'
+                    ? 'border-violet-500/40 bg-violet-500/12 text-violet-600 dark:text-violet-400'
                     : 'border-border bg-background text-muted-foreground hover:bg-secondary hover:text-foreground'
                 }`}
                 title="AI 채팅 / 상세 패널 열기·닫기"
@@ -1345,13 +1345,13 @@ export function CalendarWorkspace() {
                           setEditingEvent(null);
                           setModalDateKey(key);
                         }}
-                        className={`group flex min-h-0 flex-col overflow-hidden p-1 sm:p-1.5 cursor-pointer transition hover:bg-[#F6F4EF]/70 dark:hover:bg-secondary/35 ${
+                        className={`group flex min-h-0 flex-col overflow-hidden p-1 sm:p-1.5 cursor-pointer transition hover:bg-secondary/35 ${
                           isSelectedDay
-                            ? 'bg-[#C8A25A]/[0.08] ring-2 ring-inset ring-[#C8A25A]/55'
+                            ? 'bg-violet-500/[0.06] ring-2 ring-inset ring-violet-500/45'
                             : !isCurrentMonth
-                              ? 'bg-[#F6F4EF]/40 dark:bg-secondary/20 opacity-45'
+                              ? 'bg-secondary/20 opacity-45'
                               : isWeekend
-                                ? 'bg-[#F6F4EF]/25 dark:bg-secondary/10'
+                                ? 'bg-secondary/10'
                                 : ''
                         }`}
                       >
@@ -1361,7 +1361,7 @@ export function CalendarWorkspace() {
                               isToday
                                 ? 'bg-foreground text-background'
                                 : isSelectedDay
-                                  ? 'bg-[#C8A25A] text-white'
+                                  ? 'bg-violet-600 text-white'
                                   : day.getDay() === 0
                                     ? 'text-rose-500/85'
                                     : day.getDay() === 6
@@ -1462,7 +1462,7 @@ export function CalendarWorkspace() {
                         setEditingEvent(null);
                         setModalDateKey(selectedDateKey);
                       }}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#9A7835] dark:text-[#DFC180]"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-violet-600"
                     >
                       <Plus className="size-3" /> 추가
                     </button>
@@ -1524,7 +1524,7 @@ export function CalendarWorkspace() {
                         onClick={() => handleSelectDate(day)}
                         onDoubleClick={() => setModalDateKey(key)}
                         className={`cursor-pointer border-b border-border/60 py-2.5 text-center transition hover:bg-secondary/40 ${
-                          isSelectedDay ? 'bg-[#C8A25A]/[0.08]' : ''
+                          isSelectedDay ? 'bg-violet-500/[0.06]' : ''
                         }`}
                       >
                         <p className="text-[10px] sm:text-[11px] text-muted-foreground">

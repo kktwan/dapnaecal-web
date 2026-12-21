@@ -92,7 +92,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="h-[100dvh] overflow-hidden bg-[#F6F4EF] dark:bg-[#0B0D11] flex items-center justify-center p-3 sm:p-4 lg:p-8">
+    <div className="h-[100dvh] overflow-hidden bg-[#F2F3F6] dark:bg-[#0B0D11] flex items-center justify-center p-3 sm:p-4 lg:p-8">
       <div className="grid w-full max-w-[960px] overflow-hidden rounded-2xl sm:rounded-3xl border border-border/80 bg-card shadow-xl lg:grid-cols-[1.1fr_1fr]">
         <div className="hidden lg:flex flex-col justify-between bg-[#14171F] p-10 text-white">
           <div className="flex items-center gap-2.5">
@@ -102,7 +102,7 @@ export function LoginPage() {
               className="size-9 rounded-xl ring-1 ring-white/15"
             />
             <span className="text-base font-bold tracking-tight">답내캘</span>
-            <span className="rounded-md bg-[#C8A25A]/25 px-2 py-0.5 text-[10px] font-semibold text-[#E5C98E]">
+            <span className="rounded-md bg-violet-500/25 px-2 py-0.5 text-[10px] font-semibold text-violet-300">
               AI
             </span>
           </div>
@@ -147,7 +147,7 @@ export function LoginPage() {
                 className="size-7 rounded-lg ring-1 ring-black/10"
               />
               <span className="text-sm font-bold tracking-tight">답내캘</span>
-              <span className="rounded-md bg-[#C8A25A]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#9A7835] dark:text-[#DFC180]">
+              <span className="rounded-md bg-violet-500/12 px-1.5 py-0.5 text-[10px] font-semibold text-violet-600 dark:text-violet-400">
                 AI
               </span>
             </div>
