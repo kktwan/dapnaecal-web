@@ -149,15 +149,22 @@ const PROVIDER_BADGE: Record<AuthUser['provider'], { label: string; bg: string; 
 
 export function CalendarWorkspace() {
   const navigateRouter = useNavigate();
-  const [calendars, setCalendars] = useState<CalendarItem[]>(INITIAL_CALENDARS);
-  const [events, setEvents] = useState<CalendarEvent[]>(INITIAL_EVENTS);
-  const [todos, setTodos] = useState<TodoItem[]>(INITIAL_TODOS);
+  const initialLoggedIn = Boolean(getStoredAuthUser() && getStoredAccessToken());
+  const [calendars, setCalendars] = useState<CalendarItem[]>(() =>
+    initialLoggedIn ? [] : INITIAL_CALENDARS,
+  );
+  const [events, setEvents] = useState<CalendarEvent[]>(() =>
+    initialLoggedIn ? [] : INITIAL_EVENTS,
+  );
+  const [todos, setTodos] = useState<TodoItem[]>(() =>
+    initialLoggedIn ? [] : INITIAL_TODOS,
+  );
 
   const [view, setView] = useState<CalendarView>('month');
   const [cursor, setCursor] = useState(() => new Date());
   const [selectedDateKey, setSelectedDateKey] = useState(() => toLocalDateKey(new Date()));
-  const [selectedEventId, setSelectedEventId] = useState<string | null>(
-    INITIAL_EVENTS[0]?.id ?? null,
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(() =>
+    initialLoggedIn ? null : (INITIAL_EVENTS[0]?.id ?? null),
   );
   const [modalDateKey, setModalDateKey] = useState<string | null>(null);
   const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null);
