@@ -14,6 +14,7 @@ import {
   Menu,
   MessageSquare,
   Moon,
+  MoreHorizontal,
   Navigation,
   PanelRight,
   Pencil,
@@ -420,6 +421,7 @@ export function CalendarWorkspace() {
   } = useSseNotifications(hasServerAuth, (r) => void handleSseSync(r));
 
   const [showNewCal, setShowNewCal] = useState(false);
+  const [showCalMoreMenu, setShowCalMoreMenu] = useState(false);
   const [newCalName, setNewCalName] = useState('');
   const [newCalType, setNewCalType] = useState<'PERSONAL' | 'SHARED'>('SHARED');
   const [newCalColor, setNewCalColor] = useState(PALETTE[2]);
@@ -916,16 +918,119 @@ export function CalendarWorkspace() {
         </div>
 
         <div className="space-y-4">
-          <div className="flex items-center justify-between px-2">
+          <div className="relative flex items-center justify-between px-2">
             <span className="text-[11px] font-semibold text-foreground/80">캘린더 관리</span>
-            <button
-              type="button"
-              onClick={() => setShowNewCal((v) => !v)}
-              className="rounded-md p-1 text-muted-foreground hover:bg-black/[0.05] dark:hover:bg-white/[0.06] hover:text-foreground"
-              aria-label="새 캘린더 추가"
-            >
-              <Plus className="size-3.5" />
-            </button>
+            <div className="flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCalMoreMenu(false);
+                  setShowNewCal((v) => !v);
+                }}
+                className="rounded-md p-1 text-muted-foreground hover:bg-black/[0.05] dark:hover:bg-white/[0.06] hover:text-foreground"
+                aria-label="새 캘린더 추가"
+                title="새 캘린더 추가"
+              >
+                <Plus className="size-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCalMoreMenu((v) => !v)}
+                className="relative rounded-md p-1 text-muted-foreground hover:bg-black/[0.05] dark:hover:bg-white/[0.06] hover:text-foreground"
+                aria-label="캘린더 더보기 메뉴"
+                title="초대 · 외부 캘린더 연동"
+              >
+                <MoreHorizontal className="size-3.5" />
+                {googleSyncStatus.connected && (
+                  <span className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-emerald-500" />
+                )}
+              </button>
+            </div>
+
+            {showCalMoreMenu && (
+              <>
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setShowCalMoreMenu(false)}
+                />
+                <div className="absolute right-1 top-7 z-50 w-52 rounded-xl border border-border bg-card p-1.5 shadow-xl text-xs space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowCalMoreMenu(false);
+                      setShowJoinCal(true);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left font-medium text-foreground/90 transition hover:bg-secondary"
+                  >
+                    <Users className="size-3.5 text-muted-foreground shrink-0" />
+                    <span>초대 코드로 참여하기</span>
+                  </button>
+
+                  {hasServerAuth && (
+                    <>
+                      <div className="my-1 border-t border-border/60" />
+                      {!googleSyncStatus.connected ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowCalMoreMenu(false);
+                            void handleConnectGoogleCalendar();
+                          }}
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left font-medium text-foreground/90 transition hover:bg-secondary"
+                        >
+                          <svg viewBox="0 0 24 24" className="size-3.5 shrink-0">
+                            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
+                            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z" />
+                            <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z" />
+                            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
+                          </svg>
+                          <span>Google 캘린더 연동</span>
+                        </button>
+                      ) : (
+                        <>
+                          <div className="px-2.5 pt-1 pb-0.5">
+                            <p className="flex items-center gap-1.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                              <span className="size-1.5 rounded-full bg-emerald-500" />
+                              Google 캘린더 연동됨
+                            </p>
+                            {googleSyncStatus.googleEmail && (
+                              <p className="truncate text-[10px] text-muted-foreground">
+                                {googleSyncStatus.googleEmail}
+                              </p>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            disabled={googleSyncing}
+                            onClick={() => {
+                              setShowCalMoreMenu(false);
+                              void handleSyncGoogleCalendar();
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left font-medium text-foreground/90 transition hover:bg-secondary disabled:opacity-50"
+                          >
+                            <RefreshCw
+                              className={`size-3.5 text-muted-foreground shrink-0 ${googleSyncing ? 'animate-spin' : ''}`}
+                            />
+                            <span>{googleSyncing ? '동기화 중...' : 'Google 지금 동기화'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowCalMoreMenu(false);
+                              void handleDisconnectGoogleCalendar();
+                            }}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11px] font-medium text-rose-600 transition hover:bg-rose-500/10"
+                          >
+                            <X className="size-3.5 shrink-0" />
+                            <span>Google 연동 해제</span>
+                          </button>
+                        </>
+                      )}
+                    </>
+                  )}
+                </div>
+              </>
+            )}
           </div>
 
           {showNewCal && (
@@ -975,95 +1080,34 @@ export function CalendarWorkspace() {
           {renderCalendarList('개인 캘린더', personalCalendars)}
           {renderCalendarList('공유 캘린더', sharedCalendars)}
 
-          {/* 초대 코드로 공유 캘린더 참여 */}
-          <div className="pt-1">
-            {!showJoinCal ? (
-              <button
-                type="button"
-                onClick={() => setShowJoinCal(true)}
-                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2 text-[11px] font-medium text-muted-foreground transition hover:border-foreground/30 hover:text-foreground"
-              >
-                <Users className="size-3.5" />
-                초대 코드로 참여하기
-              </button>
-            ) : (
-              <form
-                onSubmit={(e) => void handleJoinByCode(e)}
-                className="space-y-2 rounded-xl border border-border bg-background p-2.5 text-xs"
-              >
-                <Input
-                  placeholder="초대 코드 입력 (예: SHARE-XXXX)"
-                  value={joinCodeInput}
-                  onChange={(e) => setJoinCodeInput(e.target.value)}
-                  className="h-8 text-xs"
-                />
-                <div className="flex gap-1.5">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setShowJoinCal(false)}
-                    className="flex-1 h-7 text-xs"
-                  >
-                    취소
-                  </Button>
-                  <Button type="submit" size="sm" className="flex-1 h-7 text-xs">
-                    참여
-                  </Button>
-                </div>
-              </form>
-            )}
-          </div>
-
-          {/* Google 캘린더 양방향 연동 */}
-          {hasServerAuth && (
-            <div className="pt-1">
-              {!googleSyncStatus.connected ? (
-                <button
+          {/* 초대 코드로 공유 캘린더 참여 입력 폼 (더보기 메뉴에서 열림) */}
+          {showJoinCal && (
+            <form
+              onSubmit={(e) => void handleJoinByCode(e)}
+              className="space-y-2 rounded-xl border border-border bg-background p-2.5 text-xs shadow-xs"
+            >
+              <Input
+                placeholder="초대 코드 입력 (예: SHARE-XXXX)"
+                value={joinCodeInput}
+                onChange={(e) => setJoinCodeInput(e.target.value)}
+                autoFocus
+                className="h-8 text-xs"
+              />
+              <div className="flex gap-1.5">
+                <Button
                   type="button"
-                  onClick={() => void handleConnectGoogleCalendar()}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-background py-2 px-2.5 text-[11px] font-medium text-foreground/85 shadow-2xs transition hover:bg-secondary/60"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setShowJoinCal(false)}
+                  className="flex-1 h-7 text-xs"
                 >
-                  <svg viewBox="0 0 24 24" className="size-3.5 shrink-0">
-                    <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
-                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z" />
-                    <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z" />
-                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
-                  </svg>
-                  <span>Google 캘린더 양방향 연동</span>
-                </button>
-              ) : (
-                <div className="rounded-xl border border-border/80 bg-background/90 p-2.5 space-y-2 text-[11px]">
-                  <div className="flex items-center justify-between gap-1.5">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="size-2 rounded-full bg-emerald-500 shrink-0" />
-                      <span className="font-semibold truncate">Google 캘린더 연동됨</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void handleDisconnectGoogleCalendar()}
-                      className="text-[10px] text-muted-foreground hover:text-destructive shrink-0"
-                    >
-                      해제
-                    </button>
-                  </div>
-                  {googleSyncStatus.googleEmail && (
-                    <p className="truncate text-[10px] text-muted-foreground">
-                      {googleSyncStatus.googleEmail}
-                    </p>
-                  )}
-                  <button
-                    type="button"
-                    disabled={googleSyncing}
-                    onClick={() => void handleSyncGoogleCalendar()}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-secondary/80 py-1.5 text-[11px] font-semibold text-foreground transition hover:bg-secondary disabled:opacity-50"
-                  >
-                    <RefreshCw className={`size-3 ${googleSyncing ? 'animate-spin' : ''}`} />
-                    {googleSyncing ? '동기화 중...' : '지금 동기화'}
-                  </button>
-                </div>
-              )}
-            </div>
+                  취소
+                </Button>
+                <Button type="submit" size="sm" className="flex-1 h-7 text-xs">
+                  참여
+                </Button>
+              </div>
+            </form>
           )}
         </div>
       </div>
