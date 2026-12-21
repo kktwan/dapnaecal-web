@@ -445,3 +445,15 @@ export async function apiSyncGoogleCalendar(): Promise<GoogleSyncResultDto> {
 export async function apiDisconnectGoogleCalendar() {
   await apiClient.delete('/integrations/google/disconnect');
 }
+
+export async function apiImportIcs(
+  calendarId: string,
+  payload: { icsContent?: string; url?: string },
+): Promise<{ imported: number; skipped: number }> {
+  const res = await apiClient.post<Envelope<{ imported: number; skipped: number }>>(
+    `/calendars/${calendarId}/import-ics`,
+    payload,
+    { timeout: 20000 },
+  );
+  return res.data.data ?? { imported: 0, skipped: 0 };
+}

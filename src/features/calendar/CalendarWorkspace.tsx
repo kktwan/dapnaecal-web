@@ -24,6 +24,7 @@ import {
   Sparkles,
   Sun,
   Trash2,
+  Upload,
   Users,
   X,
 } from 'lucide-react';
@@ -47,6 +48,7 @@ import {
   apiFetchTodos,
   apiGetGoogleSyncAuthorizeUrl,
   apiGetGoogleSyncStatus,
+  apiImportIcs,
   apiJoinCalendarByInviteCode,
   apiSyncGoogleCalendar,
   apiToggleCalendarVisibility,
@@ -422,6 +424,10 @@ export function CalendarWorkspace() {
 
   const [showNewCal, setShowNewCal] = useState(false);
   const [showCalMoreMenu, setShowCalMoreMenu] = useState(false);
+  const [showIcsModal, setShowIcsModal] = useState(false);
+  const [icsTargetCalId, setIcsTargetCalId] = useState('');
+  const [icsUrlInput, setIcsUrlInput] = useState('');
+  const [icsImporting, setIcsImporting] = useState(false);
   const [newCalName, setNewCalName] = useState('');
   const [newCalType, setNewCalType] = useState<'PERSONAL' | 'SHARED'>('SHARED');
   const [newCalColor, setNewCalColor] = useState(PALETTE[2]);
@@ -965,6 +971,22 @@ export function CalendarWorkspace() {
                     <Users className="size-3.5 text-muted-foreground shrink-0" />
                     <span>초대 코드로 참여하기</span>
                   </button>
+
+                  {hasServerAuth && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowCalMoreMenu(false);
+                        setIcsTargetCalId(calendars[0]?.id ?? '');
+                        setIcsUrlInput('');
+                        setShowIcsModal(true);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left font-medium text-foreground/90 transition hover:bg-secondary"
+                    >
+                      <Upload className="size-3.5 text-muted-foreground shrink-0" />
+                      <span>.ics 일정 가져오기</span>
+                    </button>
+                  )}
 
                   {hasServerAuth && (
                     <>
@@ -2453,6 +2475,129 @@ export function CalendarWorkspace() {
           }}
           onToggleTodo={(id) => void handleToggleTodo(id)}
         />
+
+        {showIcsModal && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-3 sm:p-4 backdrop-blur-[2px]"
+            onClick={() => !icsImporting && setShowIcsModal(false)}
+          >
+            <div
+              className="w-full max-w-[420px] rounded-2xl border border-border/80 bg-card p-5 shadow-2xl space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Upload className="size-4 text-muted-foreground" />
+                  <h3 className="text-sm font-bold">외부 캘린더 (.ics) 가져오기</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowIcsModal(false)}
+                  className="rounded-lg p-1 text-muted-foreground hover:bg-secondary"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-medium text-muted-foreground">
+                  저장할 답내캘 캘린더
+                </label>
+                <select
+                  value={icsTargetCalId || calendars[0]?.id || ''}
+                  onChange={(e) => setIcsTargetCalId(e.target.value)}
+                  className="h-9 w-full rounded-xl border border-border bg-background px-2.5 text-xs font-medium outline-none"
+                >
+                  {calendars.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} {c.type === 'SHARED' ? '(공유)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-2 rounded-xl border border-dashed border-border bg-secondary/25 p-3.5 text-center">
+                <p className="text-xs font-semibold">방법 1. .ics 파일 선택 (안드로이드·삼성·네이버·구글)</p>
+                <p className="text-[11px] text-muted-foreground">
+                  표준 .ics 파일이라면 OS 관계없이 동일하게 가져올 수 있어요.
+                </p>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-foreground px-3.5 py-2 text-xs font-semibold text-background transition hover:opacity-90">
+                  <Upload className="size-3.5" />
+                  <span>{icsImporting ? '가져오는 중...' : '.ics 파일 선택'}</span>
+                  <input
+                    type="file"
+                    accept=".ics,text/calendar"
+                    disabled={icsImporting}
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const calId = icsTargetCalId || calendars[0]?.id;
+                      if (!calId) return;
+                      setIcsImporting(true);
+                      void file
+                        .text()
+                        .then((icsContent) => apiImportIcs(calId, { icsContent }))
+                        .then(async (res) => {
+                          setEvents(await apiFetchEvents());
+                          toast.success(
+                            `일정 ${res.imported}건을 가져왔습니다!${res.skipped > 0 ? ` (중복 ${res.skipped}건 제외)` : ''}`,
+                          );
+                          setShowIcsModal(false);
+                        })
+                        .catch(() => {
+                          toast.error('.ics 파일을 읽지 못했습니다. 올바른 캘린더 파일인지 확인해 주세요.');
+                        })
+                        .finally(() => {
+                          setIcsImporting(false);
+                          e.target.value = '';
+                        });
+                    }}
+                  />
+                </label>
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const url = icsUrlInput.trim();
+                  const calId = icsTargetCalId || calendars[0]?.id;
+                  if (!url || !calId || icsImporting) return;
+                  setIcsImporting(true);
+                  void apiImportIcs(calId, { url })
+                    .then(async (res) => {
+                      setEvents(await apiFetchEvents());
+                      toast.success(
+                        `일정 ${res.imported}건을 가져왔습니다!${res.skipped > 0 ? ` (중복 ${res.skipped}건 제외)` : ''}`,
+                      );
+                      setShowIcsModal(false);
+                    })
+                    .catch(() => {
+                      toast.error('URL에서 일정을 불러오지 못했습니다. 공개 링크인지 확인해 주세요.');
+                    })
+                    .finally(() => setIcsImporting(false));
+                }}
+                className="space-y-2"
+              >
+                <p className="text-xs font-semibold">방법 2. 아이폰(iCloud) 공개 캘린더 링크 붙여넣기</p>
+                <div className="flex gap-1.5">
+                  <Input
+                    value={icsUrlInput}
+                    onChange={(e) => setIcsUrlInput(e.target.value)}
+                    placeholder="webcal://... 또는 https://...ics"
+                    className="h-9 text-xs flex-1"
+                  />
+                  <Button type="submit" size="sm" disabled={icsImporting || !icsUrlInput.trim()} className="h-9 px-3 text-xs">
+                    가져오기
+                  </Button>
+                </div>
+                <p className="text-[10px] text-muted-foreground leading-relaxed">
+                  아이폰 기본 캘린더 → 캘린더 ⓘ → 공개 캘린더 켜기 → 링크 복사 후 붙여넣으면 바로 들어옵니다.
+                </p>
+              </form>
+            </div>
+          </div>
+        )}
 
         {modalDateKey && (
           <EventModal
