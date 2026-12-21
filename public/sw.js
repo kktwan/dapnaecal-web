@@ -34,8 +34,7 @@ self.addEventListener('push', (event) => {
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',
       data: { url: payload.url },
-      tag: 'dapnaecal-push',
-      renotify: true,
+      tag: `dapnaecal-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     }),
   );
 });
