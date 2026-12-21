@@ -1,4 +1,5 @@
 import {
+  Bell,
   Calendar,
   Check,
   CheckSquare,
@@ -34,6 +35,7 @@ interface ChatEventAction {
   location?: string | null;
   rrule?: string | null;
   calendarId: string;
+  reminderMinutes?: number | null;
   applied?: boolean;
 }
 
@@ -82,6 +84,7 @@ interface AiChatApiResponse {
       allDay: boolean;
       location?: string | null;
       rrule?: string | null;
+      reminderMinutes?: number | null;
     } | null;
     parsedTodo?: {
       title: string;
@@ -237,6 +240,10 @@ export function AiChatPanel({
                   location: d.parsedEvent.location,
                   rrule: d.parsedEvent.rrule,
                   calendarId: existingEvent?.calendarId ?? localGuess.suggestedCalendarId,
+                  reminderMinutes:
+                    d.parsedEvent.reminderMinutes !== undefined
+                      ? d.parsedEvent.reminderMinutes
+                      : 10,
                 }
               : undefined,
           deleteAction:
@@ -299,6 +306,7 @@ export function AiChatPanel({
           location: fallback.location,
           rrule: fallback.rrule,
           calendarId: fallback.suggestedCalendarId,
+          reminderMinutes: fallback.reminderMinutes ?? 10,
         },
       },
     ]);
@@ -321,6 +329,7 @@ export function AiChatPanel({
       location: act.location ?? undefined,
       rrule: act.rrule,
       source: 'AI',
+      reminderMinutes: act.reminderMinutes ?? null,
     };
     if (act.mode === 'UPDATE' && act.targetId) {
       onUpdateEvent(act.targetId, payload);
@@ -451,6 +460,18 @@ export function AiChatPanel({
                     <p className="flex items-center gap-1.5">
                       <MapPin className="size-3 shrink-0" />
                       {msg.eventAction.location}
+                    </p>
+                  )}
+                  {msg.eventAction.reminderMinutes != null && (
+                    <p className="flex items-center gap-1.5">
+                      <Bell className="size-3 shrink-0" />
+                      {msg.eventAction.reminderMinutes === 0
+                        ? '일정 시작 시 알림'
+                        : msg.eventAction.reminderMinutes < 60
+                          ? `${msg.eventAction.reminderMinutes}분 전 알림`
+                          : msg.eventAction.reminderMinutes < 1440
+                            ? `${Math.floor(msg.eventAction.reminderMinutes / 60)}시간 전 알림`
+                            : `${Math.floor(msg.eventAction.reminderMinutes / 1440)}일 전 알림`}
                     </p>
                   )}
                 </div>
