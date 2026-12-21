@@ -1,4 +1,4 @@
-import { CalendarDays, CheckCircle2, Loader2, Sparkles, Users } from 'lucide-react';
+import { CheckCircle2, Loader2, Sparkles, Users } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { Button, Input } from '@/core/ui';
@@ -92,15 +92,17 @@ export function LoginPage() {
   };
 
   return (
-    <div className="h-[100dvh] overflow-hidden bg-[#F2F3F6] dark:bg-[#0B0D11] flex items-center justify-center p-3 sm:p-4 lg:p-8">
+    <div className="h-[100dvh] overflow-hidden bg-[#F6F4EF] dark:bg-[#0B0D11] flex items-center justify-center p-3 sm:p-4 lg:p-8">
       <div className="grid w-full max-w-[960px] overflow-hidden rounded-2xl sm:rounded-3xl border border-border/80 bg-card shadow-xl lg:grid-cols-[1.1fr_1fr]">
         <div className="hidden lg:flex flex-col justify-between bg-[#14171F] p-10 text-white">
           <div className="flex items-center gap-2.5">
-            <div className="flex size-9 items-center justify-center rounded-xl bg-white text-[#14171F]">
-              <CalendarDays className="size-4" />
-            </div>
+            <img
+              src="/icons/icon-192.png"
+              alt="답내캘"
+              className="size-9 rounded-xl ring-1 ring-white/15"
+            />
             <span className="text-base font-bold tracking-tight">답내캘</span>
-            <span className="rounded-md bg-violet-500/25 px-2 py-0.5 text-[10px] font-semibold text-violet-300">
+            <span className="rounded-md bg-[#C8A25A]/25 px-2 py-0.5 text-[10px] font-semibold text-[#E5C98E]">
               AI
             </span>
           </div>
@@ -139,11 +141,13 @@ export function LoginPage() {
         <div className="flex flex-col justify-center p-5 sm:p-10 space-y-4 sm:space-y-6">
           <div className="space-y-1">
             <div className="flex lg:hidden items-center gap-2 pb-1">
-              <div className="flex size-7 items-center justify-center rounded-lg bg-foreground text-background">
-                <CalendarDays className="size-3.5" />
-              </div>
+              <img
+                src="/icons/icon-192.png"
+                alt="답내캘"
+                className="size-7 rounded-lg ring-1 ring-black/10"
+              />
               <span className="text-sm font-bold tracking-tight">답내캘</span>
-              <span className="rounded-md bg-violet-500/12 px-1.5 py-0.5 text-[10px] font-semibold text-violet-600 dark:text-violet-400">
+              <span className="rounded-md bg-[#C8A25A]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#9A7835] dark:text-[#DFC180]">
                 AI
               </span>
             </div>
